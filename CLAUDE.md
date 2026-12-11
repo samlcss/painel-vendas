@@ -178,13 +178,14 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
   - **Revisor**: **Antigravity**. Se não estiver disponível, Codex. Segue o `REVISAO.md`.
 - Faça **uma etapa por vez**. Nunca comece a próxima sem o pedido do usuário.
 - Ordem de cada etapa:
-  1. O construtor termina a etapa (testes passando + README atualizado), faz push e abre o pull request.
+  1. O construtor termina a etapa (testes passando + README atualizado) e faz push da branch. **Ainda não abre o pull request.**
   2. O construtor usa `/orchestration` para chamar um worker revisor (Antigravity).
      O worker lê o `REVISAO.md` e o `CLAUDE.md`, revisa o diff `main...etapa-N-...` e responde no formato do `REVISAO.md`.
      O worker **não altera nenhum arquivo**.
-  3. O construtor posta a revisão como comentário no pull request, mostra ao usuário e **para**.
-  4. O usuário diz o que aceitar. O construtor corrige. Se discordar de algum ponto, explica o motivo no pull request.
-  5. O usuário testa pelo link de preview ou localmente, **aprova e faz o merge**. O construtor **nunca** faz merge.
+  3. O construtor **analisa cada ponto da revisão** e mostra ao usuário uma tabela: ponto, **concordo / não concordo**, e o motivo em uma frase. Depois **para** e espera.
+  4. O usuário confirma o que aceitar. O construtor corrige só isso e roda os testes de novo.
+  5. O construtor abre o pull request com `gh`. A descrição traz: o que a etapa faz, como testar, e o resumo da revisão (o que foi aceito, o que foi recusado e por quê).
+  6. O usuário aprova e faz o merge (pelo GitHub mobile). O construtor **nunca** faz merge.
 - **Uma revisão por etapa**, não por arquivo. Isso economiza o limite do revisor.
 
 ---
