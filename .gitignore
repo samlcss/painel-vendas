@@ -3,3 +3,5 @@ dist/
 amostras/
 *.local
 .env
+playwright-report/
+test-results/

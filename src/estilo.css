@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+/* As cores vêm de src/config.ts (aplicarCores). Aqui só ligamos cada uma a uma classe do Tailwind. */
+@theme {
+  --color-fundo: var(--cor-fundo);
+  --color-texto: var(--cor-texto);
+  --color-primaria: var(--cor-primaria);
+}

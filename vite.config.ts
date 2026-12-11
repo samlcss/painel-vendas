@@ -1,0 +1,26 @@
+/// <reference types="vitest/config" />
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig, type Plugin } from "vite";
+
+// Só no build: em dev o Vite injeta scripts e estilos inline, que a CSP bloquearia.
+// connect-src 'none' garante que a página não consegue enviar dados pela rede.
+export const CSP =
+  "default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+
+const csp: Plugin = {
+  name: "csp",
+  apply: "build",
+  transformIndexHtml: () => [
+    {
+      tag: "meta",
+      attrs: { "http-equiv": "Content-Security-Policy", content: CSP },
+      injectTo: "head-prepend",
+    },
+  ],
+};
+
+export default defineConfig({
+  base: "./", // caminhos relativos: funciona no Pages (/painel-vendas/) e local
+  plugins: [tailwindcss(), csp],
+  test: { include: ["tests/**/*.test.ts"] },
+});
