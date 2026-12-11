@@ -27,6 +27,9 @@ O site lê o arquivo, calcula os números e mostra um **painel** com gráficos e
 | Linguagem | **TypeScript** + **Vite**. Sem framework de interface (HTML + TS puro), a menos que o usuário peça. |
 | Leitura do CSV | **Papa Parse** (detecta separador, trata aspas, roda em Web Worker). |
 | Gráficos | **Apache ECharts** (grátis, linha, barras, rosca, responsivo). |
+| Estilo | **Tailwind CSS**, empacotado pelo Vite (nada de CDN). As cores ficam num só lugar e servem ao Tailwind e ao ECharts. |
+| Lint e formatação | **Biome** (uma ferramenta só, no lugar de ESLint + Prettier). |
+| Node | Versão **LTS** fixada no `.nvmrc`, igual no computador e na Action. |
 | Testes | **Vitest** (lógica) e **Playwright** (fluxo de soltar o arquivo e ver o painel). |
 | Formato aceito | **`.csv`**. Se a pessoa soltar `.xlsx` ou `.xls`, mostre: "Salve a planilha como CSV e tente de novo." |
 | Um arquivo | Um CSV = **uma loja**. Não existe troca de loja dentro do mesmo arquivo. |

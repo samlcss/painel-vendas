@@ -11,7 +11,7 @@
 3. Revise o diff `main...etapa-N-...` com a lista abaixo.
 4. Responda no formato da seção "Formato da resposta".
 
-Não sugira trocar decisões fechadas (tudo no navegador, TypeScript + Vite, Papa Parse, ECharts, GitHub Pages),
+Não sugira trocar decisões fechadas (tudo no navegador, TypeScript + Vite, Tailwind, Biome, Papa Parse, ECharts, GitHub Pages),
 a menos que exista um problema grave. Nesse caso, explique o problema.
 
 ## O que verificar
