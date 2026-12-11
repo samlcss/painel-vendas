@@ -3,7 +3,7 @@
 Solte o CSV de vendas de uma loja e veja um painel com gráficos.
 Tudo roda no navegador: **os dados nunca saem do seu computador**.
 
-> Em construção. Etapa atual: **0 — Base** (ver `CLAUDE.md`, seção 8).
+> Em construção. Etapa atual: **1 — Leitura segura** (ver `CLAUDE.md`, seção 8).
 
 ## Como rodar
 
@@ -28,9 +28,26 @@ npm run dev        # abre o site em http://localhost:5173
 | `npm run test:e2e` | Testes no navegador (Playwright). Na primeira vez: `npx playwright install chromium`. |
 | `npm run amostras` | Gera os CSVs sintéticos em `amostras/` (fora do git). |
 
+## O que o site faz hoje
+
+Solte um CSV na caixa (ou clique para escolher). O site lê o arquivo num Web Worker, sem travar a página, e mostra o **resumo da leitura**: linhas lidas, linhas ignoradas (com o motivo), período das datas, colunas, separador e codificação.
+
+| Cuidado | Como é tratado |
+|---|---|
+| Tamanho | Máximo de 30 MB, conferido **antes** de ler o arquivo. |
+| Tipo real | Os primeiros bytes são conferidos: ZIP, `.xlsx` renomeado, PDF, executável e arquivo com bytes nulos (ex.: UTF-16) são recusados. `.xlsx`/`.xls` pedem para salvar como CSV. |
+| Limites | Até 200 colunas e 500 mil linhas. |
+| Codificação | UTF-8 em modo estrito; se falhar, Windows-1252. O BOM é removido. |
+| Separador | `;`, `,`, tabulação ou `|`, detectado pelo conteúdo. Linhas de título não atrapalham. |
+| Lixo | Linhas de título antes do cabeçalho, linha de "Total" e linhas com número de colunas errado são ignoradas e listadas. |
+| Números e datas | `1.249,90` e `1249.90`; `dd/mm/aaaa` (com ou sem hora). Nunca `mm/dd`. |
+| Texto do CSV | Sempre entra na tela com `textContent`, nunca como HTML. |
+
+O código fica em `src/leitura/`. As leituras de números e datas (`valores.ts`) ainda não são usadas na tela: servem às etapas 2 e 3.
+
 ## Tecnologias
 
-TypeScript + Vite, Tailwind CSS, Biome, Vitest, Playwright.
+TypeScript + Vite, Tailwind CSS, Papa Parse, Biome, Vitest, Playwright.
 Nomes e cores ficam só em `src/config.ts` (valores provisórios).
 
 ## Segurança

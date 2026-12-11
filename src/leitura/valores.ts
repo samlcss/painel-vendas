@@ -1,0 +1,56 @@
+// Números e datas no formato brasileiro (e o número americano, que também aparece).
+
+const NUMBER = /^([-+])?(?:R\$)?(\d[\d.,]*)$/i;
+
+// "1.249,90" e "1249.90" viram 1249.9. Devolve null se não for número.
+// shortcut: "1.249" vira 1249 (milhar BR), nunca 1,249. Dinheiro costuma ter 2 casas; revisar se aparecer coluna com 3 casas.
+export function parseNumberBR(raw: string): number | null {
+  const match = NUMBER.exec(raw.replace(/\s/g, ""));
+  if (!match) return null;
+  const digits = match[2];
+  const lastDot = digits.lastIndexOf(".");
+  const lastComma = digits.lastIndexOf(",");
+  let normalized: string;
+  if (lastDot >= 0 && lastComma >= 0) {
+    // O último separador é o decimal; o outro é de milhar.
+    const [decimal, thousands] = lastDot > lastComma ? [".", ","] : [",", "."];
+    normalized = digits.replaceAll(thousands, "").replace(decimal, ".");
+  } else if (lastComma >= 0) {
+    normalized = digits.replace(",", ".");
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(digits)) {
+    normalized = digits.replaceAll(".", "");
+  } else {
+    normalized = digits;
+  }
+  const value = Number(normalized);
+  if (!Number.isFinite(value)) return null;
+  return match[1] === "-" ? -value : value;
+}
+
+const DATE =
+  /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+
+// "dd/mm/aaaa" ou "dd/mm/aaaa hh:mm" (nunca mm/dd). Devolve a data em UTC, ou null se for inválida.
+export function parseDateBR(raw: string): Date | null {
+  const match = DATE.exec(raw.trim());
+  if (!match) return null;
+  const [day, month, year, hour, minute, second] = match
+    .slice(1)
+    .map((part) => (part === undefined ? 0 : Number(part)));
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  // O JavaScript "corrige" datas impossíveis (31/02 vira 03/03): aqui elas são recusadas.
+  const valid =
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    hour < 24 &&
+    minute < 60 &&
+    second < 60;
+  return valid ? date : null;
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+export function formatDateBR(date: Date): string {
+  return `${pad2(date.getUTCDate())}/${pad2(date.getUTCMonth() + 1)}/${date.getUTCFullYear()}`;
+}

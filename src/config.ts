@@ -12,6 +12,9 @@ export const colors = {
   background: "#f8fafc",
   foreground: "#1f2937",
   primary: "#475569",
+  surface: "#ffffff",
+  muted: "#64748b",
+  danger: "#b91c1c",
 };
 
 export function applyColors(root: HTMLElement): void {
