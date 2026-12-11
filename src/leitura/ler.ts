@@ -138,12 +138,15 @@ export function readCsv(
     );
   }
 
-  // O cabeçalho é a primeira linha com a largura certa e sem células vazias.
-  const full = raw.findIndex(
-    (row) => row.length === width && row.every((cell) => cell.trim() !== ""),
+  // O cabeçalho é a primeira linha com a largura certa e mais da metade das células preenchidas:
+  // pula título com separadores (Relatório;;;;) e aceita coluna sem nome (data;pedido;;valor).
+  const mostlyFilled = (row: string[]) =>
+    row.filter((cell) => cell.trim() !== "").length * 2 > row.length;
+  const found = raw.findIndex(
+    (row) => row.length === width && mostlyFilled(row),
   );
   const headerIndex =
-    full >= 0 ? full : raw.findIndex((row) => row.length === width);
+    found >= 0 ? found : raw.findIndex((row) => row.length === width);
 
   const ignoredByReason: Record<string, number> = {};
   const ignored: IgnoredRow[] = [];

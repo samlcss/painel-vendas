@@ -159,3 +159,37 @@ test("a página continua respondendo enquanto lê o grande.csv", async ({
     timeout: 15_000,
   });
 });
+
+// Prova de que algo NÃO aparece: espera a leitura antiga (cerca de 1 s) terminar e confere a tela.
+const OLD_READ_DONE_MS = 3000;
+
+test("trocar para um arquivo com erro no meio da leitura: o resumo antigo não aparece", async ({
+  page,
+}) => {
+  await page
+    .locator("#file-input")
+    .setInputFiles(csv(toCsv(generateSales(100_000, 3))));
+  await page.locator("#file-input").setInputFiles(csv("x", "vendas.xlsx"));
+  await expect(page.getByRole("alert")).toContainText(
+    "Salve a planilha como CSV",
+  );
+
+  await page.waitForTimeout(OLD_READ_DONE_MS);
+  await expect(page.locator("#summary")).toBeHidden();
+  await expect(page.getByRole("alert")).toBeVisible();
+});
+
+test("trocar para outro arquivo no meio da leitura: vale o último", async ({
+  page,
+}) => {
+  await page
+    .locator("#file-input")
+    .setInputFiles(csv(toCsv(generateSales(100_000, 3))));
+  await page
+    .locator("#file-input")
+    .setInputFiles(csv(toCsv(generateSales(20, 5))));
+  await expect(fact(page, "Linhas lidas")).toHaveText("20");
+
+  await page.waitForTimeout(OLD_READ_DONE_MS);
+  await expect(fact(page, "Linhas lidas")).toHaveText("20");
+});

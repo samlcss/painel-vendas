@@ -186,6 +186,29 @@ describe("outros casos de leitura", () => {
     expect(result.ignoredByReason).toEqual({ [REASON.title]: 2 });
   });
 
+  it("aceita cabeçalho com coluna sem nome (data;pedido;;valor)", () => {
+    const result = readCsv(
+      "a.csv",
+      text(
+        "data;pedido;;valor\r\n05/12/2026;1;x;10,00\r\n06/12/2026;2;y;20,00\r\n",
+      ),
+    );
+    expect(result.header).toEqual(["data", "pedido", "", "valor"]);
+    expect(result.rows).toHaveLength(2);
+    expect(result.ignoredCount).toBe(0);
+  });
+
+  it("não toma por cabeçalho um título preenchido só com separadores", () => {
+    const result = readCsv(
+      "a.csv",
+      text(
+        "Relatório;;;\r\ndata;pedido;cliente;valor\r\n05/12/2026;1;x;10,00\r\n06/12/2026;2;y;20,00\r\n",
+      ),
+    );
+    expect(result.header).toEqual(["data", "pedido", "cliente", "valor"]);
+    expect(result.ignoredByReason).toEqual({ [REASON.title]: 1 });
+  });
+
   it("recusa aspas sem fechar", () => {
     expect(() => readCsv("a.csv", text('a;b\r\n"abc;1\r\n'))).toThrow(
       /aspas sem fechar/,

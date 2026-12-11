@@ -13,10 +13,16 @@ export function mountDropZone(onResult: (result: ReadResult) => void): void {
   const error = byId("error");
   const summary = byId("summary");
 
+  // Número da leitura mais recente: resultado, erro e progresso de uma leitura antiga são descartados.
+  let current = 0;
+
   async function handle(files: ArrayLike<File>): Promise<void> {
+    const id = ++current;
+    const isLatest = () => id === current;
     error.hidden = true;
     summary.hidden = true;
     if (files.length !== 1) {
+      status.hidden = true;
       error.textContent = "Solte um arquivo por vez: cada CSV é uma loja.";
       error.hidden = false;
       return;
@@ -24,18 +30,20 @@ export function mountDropZone(onResult: (result: ReadResult) => void): void {
     progress.value = 0;
     status.hidden = false;
     try {
-      onResult(
-        await readFile(files[0], (percent, label) => {
-          progress.value = percent;
-          statusLabel.textContent = label;
-        }),
-      );
+      const result = await readFile(files[0], (percent, label) => {
+        if (!isLatest()) return;
+        progress.value = percent;
+        statusLabel.textContent = label;
+      });
+      if (isLatest()) onResult(result);
     } catch (e) {
-      error.textContent =
-        e instanceof ReadError ? e.message : "Não consegui ler o arquivo.";
-      error.hidden = false;
+      if (isLatest()) {
+        error.textContent =
+          e instanceof ReadError ? e.message : "Não consegui ler o arquivo.";
+        error.hidden = false;
+      }
     } finally {
-      status.hidden = true;
+      if (isLatest()) status.hidden = true;
       input.value = ""; // permite escolher o mesmo arquivo de novo
     }
   }
