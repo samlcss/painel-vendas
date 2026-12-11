@@ -36,10 +36,12 @@ export function validateMapping(
 
   for (const { key, parse, what } of CHECKS) {
     const col = mapping[key] as number; // já conferido como obrigatório acima
-    const filled = rows
-      .slice(0, SAMPLE)
-      .map((row) => row[col])
-      .filter((cell) => cell.trim() !== "");
+    // Até SAMPLE células preenchidas, andando pelo arquivo: o começo pode estar vazio nesta coluna.
+    const filled: string[] = [];
+    for (const row of rows) {
+      if (row[col].trim() !== "") filled.push(row[col]);
+      if (filled.length >= SAMPLE) break;
+    }
     const valid = filled.filter((cell) => parse(cell) !== null).length;
     if (filled.length === 0 || valid / filled.length < MIN_VALID) {
       const percent =

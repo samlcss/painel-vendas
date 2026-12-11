@@ -46,9 +46,11 @@ export function showMapping(
     const chosen = initial[field.key];
     select.value = chosen === null ? "" : String(chosen);
 
+    const help = el("p", "text-sm text-muted", field.help);
+    help.id = `map-${field.key}-help`;
     const example = el("p", "mt-1 text-sm text-muted");
     example.id = `map-${field.key}-example`;
-    select.setAttribute("aria-describedby", example.id);
+    select.setAttribute("aria-describedby", `${help.id} ${example.id}`);
     const showExample = () => {
       const col = select.value === "" ? -1 : Number(select.value);
       const value =
@@ -67,12 +69,7 @@ export function showMapping(
     );
     label.htmlFor = select.id;
     const box = el("div", "mt-4");
-    box.append(
-      label,
-      el("p", "text-sm text-muted", field.help),
-      select,
-      example,
-    );
+    box.append(label, help, select, example);
     form.append(box);
     return { key: field.key, select };
   });

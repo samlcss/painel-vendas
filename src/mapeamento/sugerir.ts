@@ -78,15 +78,20 @@ const NAMES: Record<FieldKey, { exact: string[]; tokens: string[] }> = {
 };
 
 const TOKEN_SCORE = 30;
+// "total" também aparece em "qtd_total": pesa menos que "valor".
+const WEAK_TOKENS = new Set(["total"]);
+const WEAK_SCORE = 10;
 
 function score(field: FieldKey, columnName: string): number {
   const name = normalizeName(columnName);
   const { exact, tokens } = NAMES[field];
   const position = exact.indexOf(name);
   if (position >= 0) return 100 - position;
-  return name.split("_").some((part) => tokens.includes(part))
-    ? TOKEN_SCORE
-    : 0;
+  const found = name.split("_").filter((part) => tokens.includes(part));
+  if (found.length === 0) return 0;
+  return found.every((part) => WEAK_TOKENS.has(part))
+    ? WEAK_SCORE
+    : TOKEN_SCORE;
 }
 
 // Sugere uma coluna para cada campo. Cada coluna é sugerida no máximo uma vez:

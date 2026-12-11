@@ -36,6 +36,7 @@ function asMapping(value: unknown, columnCount: number): Mapping | null {
   if (typeof value !== "object" || value === null) return null;
   const record = value as Record<string, unknown>;
   const mapping = {} as Mapping;
+  const used = new Set<number>();
   for (const { key, required } of FIELDS) {
     const col = record[key];
     if (col === null && !required) mapping[key] = null;
@@ -43,9 +44,11 @@ function asMapping(value: unknown, columnCount: number): Mapping | null {
       Number.isInteger(col) &&
       (col as number) >= 0 &&
       (col as number) < columnCount
-    )
+    ) {
+      if (used.has(col as number)) return null; // dois campos na mesma coluna
+      used.add(col as number);
       mapping[key] = col as number;
-    else return null;
+    } else return null;
   }
   return mapping;
 }
@@ -55,7 +58,12 @@ export function loadMapping(
   columnCount: number,
   storage: Store | null = browserStorage(),
 ): Mapping | null {
-  return storage ? asMapping(readAll(storage)[signature], columnCount) : null;
+  if (!storage) return null;
+  const all = readAll(storage);
+  return asMapping(
+    Object.hasOwn(all, signature) ? all[signature] : undefined,
+    columnCount,
+  );
 }
 
 export function saveMapping(

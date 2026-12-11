@@ -21,6 +21,11 @@ const none: Mapping = {
 };
 
 describe("suggestMapping", () => {
+  it("prefere valor_bruto a qtd_total para Valor", () => {
+    const m = suggestMapping(["data", "canal", "qtd_total", "valor_bruto"]);
+    expect(m.value).toBe(3);
+  });
+
   it("acerta o formato do pequeno.csv", () => {
     expect(suggestMapping(HEADER)).toEqual({
       date: 0,
@@ -100,6 +105,18 @@ describe("memória do mapeamento", () => {
     const storage = fakeStorage();
     saveMapping(signature, mapping, storage);
     expect(loadMapping(signature, HEADER.length, storage)).toEqual(mapping);
+  });
+
+  it("ignora um mapeamento adulterado com a mesma coluna em dois campos", () => {
+    const storage = fakeStorage();
+    saveMapping(signature, { ...none, date: 0, value: 0, channel: 3 }, storage);
+    expect(loadMapping(signature, HEADER.length, storage)).toBeNull();
+  });
+
+  it("assinatura herdada do JavaScript não vira mapeamento", () => {
+    const storage = fakeStorage();
+    saveMapping(signature, mapping, storage);
+    expect(loadMapping("constructor", HEADER.length, storage)).toBeNull();
   });
 
   it("formato diferente não reaproveita a escolha", () => {
@@ -206,6 +223,12 @@ describe("validateMapping", () => {
     expect(validateMapping({ ...good, [key]: null }, header, rows)).toBe(
       message,
     );
+  });
+
+  it("acha valores mesmo quando as primeiras 300 linhas estão vazias", () => {
+    const empties = Array.from({ length: 300 }, () => ["", "", "LOJA", "x"]);
+    const filled = [["05/12/2026", "10,00", "LOJA", "Ana"]];
+    expect(validateMapping(good, header, [...empties, ...filled])).toBeNull();
   });
 
   it("recusa a mesma coluna em dois campos", () => {
