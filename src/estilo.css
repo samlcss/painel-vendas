@@ -5,4 +5,7 @@
   --color-background: var(--app-background);
   --color-foreground: var(--app-foreground);
   --color-primary: var(--app-primary);
+  --color-surface: var(--app-surface);
+  --color-muted: var(--app-muted);
+  --color-danger: var(--app-danger);
 }

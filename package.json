@@ -23,9 +23,13 @@
     "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.5",
+    "@types/papaparse": "5.5.2",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "papaparse": "5.7.1"
   }
 }
