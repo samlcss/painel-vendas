@@ -27,15 +27,13 @@ const read = (name: string) => readCsv(name, bytesOf(name));
 const text = (csv: string) => new TextEncoder().encode(csv);
 
 describe("arquivos da seção 7 do CLAUDE.md", () => {
-  it("pequeno.csv: abre, com cabeçalho, 1.000 linhas e período de dezembro", () => {
+  it("pequeno.csv: abre, com cabeçalho e 1.000 linhas", () => {
     const result = read("pequeno.csv");
     expect(result.header).toEqual(HEADER);
     expect(result.rows).toHaveLength(1000);
     expect(result.ignoredCount).toBe(0);
     expect(result.delimiter).toBe(";");
     expect(result.encoding).toBe("UTF-8");
-    expect(result.period?.from).toMatch(/^\d{2}\/12\/2026$/);
-    expect(result.period?.to).toMatch(/^\d{2}\/12\/2026$/);
   });
 
   it("grande.csv: lê as 100 mil linhas", () => {
@@ -88,11 +86,10 @@ describe("arquivos da seção 7 do CLAUDE.md", () => {
     );
   });
 
-  it("outros_nomes.csv: devolve os nomes do cabeçalho e acha o período (data com hora)", () => {
+  it("outros_nomes.csv: devolve os nomes do cabeçalho", () => {
     const result = read("outros_nomes.csv");
     expect(result.header).toEqual(OTHER_HEADER);
     expect(result.rows).toHaveLength(300);
-    expect(result.period).not.toBeNull();
   });
 
   it("vazio.csv: mensagem de arquivo sem dados", () => {
@@ -158,14 +155,6 @@ describe("outros casos de leitura", () => {
     );
     expect(result.rows.map((row) => row[0])).toEqual(["Total Ltda"]);
     expect(result.ignoredByReason).toEqual({ [REASON.total]: 1 });
-  });
-
-  it("não diz que achou período quando não há coluna de data", () => {
-    const result = readCsv(
-      "a.csv",
-      text("nome;valor\r\nAna;10,00\r\nBia;5,00\r\n"),
-    );
-    expect(result.period).toBeNull();
   });
 
   it("mantém < e > do CSV como texto puro", () => {

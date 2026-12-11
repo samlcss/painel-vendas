@@ -3,7 +3,7 @@
 Solte o CSV de vendas de uma loja e veja um painel com gráficos.
 Tudo roda no navegador: **os dados nunca saem do seu computador**.
 
-> Em construção. Etapa atual: **1 — Leitura segura** (ver `CLAUDE.md`, seção 8).
+> Em construção. Etapa atual: **2 — Mapeamento de colunas** (ver `CLAUDE.md`, seção 8).
 
 ## Como rodar
 
@@ -43,7 +43,19 @@ Solte um CSV na caixa (ou clique para escolher). O site lê o arquivo num Web Wo
 | Números e datas | `1.249,90` e `1249.90`; `dd/mm/aaaa` (com ou sem hora). Nunca `mm/dd`. |
 | Texto do CSV | Sempre entra na tela com `textContent`, nunca como HTML. |
 
-O código fica em `src/leitura/`. As leituras de números e datas (`valores.ts`) ainda não são usadas na tela: servem às etapas 2 e 3.
+O código fica em `src/leitura/`. As leituras de números e datas (`valores.ts`) servem ao mapeamento e aos cálculos da etapa 3.
+
+### Mapeamento de colunas
+
+Depois da leitura, o site pergunta **quais colunas são quais**: Data, Valor e Canal (obrigatórios); Pedido, Tipo, Segmento e Status (opcionais). Ele já sugere a resposta pelo nome das colunas (`data`, `dt_emissao`, `valor_total`, `vlr_total`, `canal_venda`...), sem diferença de maiúsculas ou acentos. Cada campo mostra um exemplo do conteúdo da coluna escolhida.
+
+- **Confere a escolha:** não deixa confirmar sem as colunas obrigatórias, com a mesma coluna em dois campos, ou com uma coluna de data/valor que quase não tem datas/números (evita um painel com números errados).
+- **Lembra a escolha:** fica no `localStorage` do navegador, pela "assinatura" do cabeçalho (a lista de colunas). Da segunda vez, o mesmo formato abre direto no resumo. Um formato diferente pergunta de novo.
+- **Refazer:** o botão "Refazer o mapeamento" aparece sempre no resumo.
+- Se o navegador bloquear o `localStorage` (modo privado, por exemplo), o site funciona e só não lembra da escolha.
+- O período do resumo usa a coluna de data escolhida.
+
+O código fica em `src/mapeamento/`.
 
 ## Tecnologias
 

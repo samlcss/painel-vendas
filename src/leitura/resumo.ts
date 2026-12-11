@@ -1,5 +1,7 @@
-import { byId } from "../dom.ts";
+import { byId, el } from "../dom.ts";
+import { FIELDS, type Mapping } from "../mapeamento/campos.ts";
 import type { ReadResult } from "./ler.ts";
+import { dateRange } from "./periodo.ts";
 
 const DELIMITER_NAMES: Record<string, string> = {
   ";": "ponto e vírgula (;)",
@@ -10,46 +12,69 @@ const DELIMITER_NAMES: Record<string, string> = {
 const MAX_SHOWN = 10;
 const number = (n: number) => n.toLocaleString("pt-BR");
 
-// Classes primeiro, texto depois (opcional): assim não dá para trocar um pelo outro sem querer.
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  classes: string,
-  text = "",
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.textContent = text; // textContent, nunca innerHTML: o texto vem do CSV
-  node.className = classes;
-  return node;
+function facts(pairs: [string, string][]): HTMLDListElement {
+  const list = el(
+    "dl",
+    "mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1",
+  );
+  for (const [label, value] of pairs) {
+    list.append(el("dt", "font-medium", label), el("dd", "break-words", value));
+  }
+  return list;
 }
 
-// Mostra o resumo da leitura (CLAUDE.md, seção 4.1, item 4).
-export function renderSummary(result: ReadResult): void {
-  const facts: [string, string][] = [
+// Mostra o resumo da leitura (CLAUDE.md, seção 4.1, item 4) e as colunas escolhidas.
+export function renderSummary(
+  result: ReadResult,
+  mapping: Mapping,
+  onRedo: () => void,
+): void {
+  const period = dateRange(result.rows, mapping.date ?? 0);
+  const reading = facts([
     ["Arquivo", result.fileName],
     ["Linhas lidas", number(result.rows.length)],
     ["Linhas ignoradas", number(result.ignoredCount)],
     [
       "Período",
-      result.period
-        ? `${result.period.from} a ${result.period.to}`
-        : "não encontrei uma coluna de data",
+      period
+        ? `${period.from} a ${period.to}`
+        : "não encontrei datas na coluna escolhida",
     ],
     ["Colunas", result.header.join(", ")],
     ["Separador", DELIMITER_NAMES[result.delimiter] ?? result.delimiter],
     ["Codificação", result.encoding],
-  ];
-  const list = el(
-    "dl",
-    "mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1",
+  ]);
+  const used = facts(
+    FIELDS.map(({ key, label }): [string, string] => {
+      const col = mapping[key];
+      return [
+        label,
+        col === null ? "não tem" : result.header[col] || `coluna ${col + 1}`,
+      ];
+    }),
   );
-  for (const [label, value] of facts) {
-    list.append(el("dt", "font-medium", label), el("dd", "break-words", value));
-  }
+
+  const heading = el(
+    "h2",
+    "text-lg font-semibold text-primary",
+    "Resumo da leitura",
+  );
+  heading.tabIndex = -1; // para receber o foco ao abrir o resumo
+  const redo = el(
+    "button",
+    "mt-3 rounded-lg border border-primary px-3 py-1 text-primary",
+    "Refazer o mapeamento",
+  );
+  redo.type = "button";
+  redo.addEventListener("click", onRedo);
 
   const root = byId("summary");
   root.replaceChildren(
-    el("h2", "text-lg font-semibold text-primary", "Resumo da leitura"),
-    list,
+    heading,
+    reading,
+    el("h3", "mt-4 font-semibold", "Colunas usadas"),
+    used,
+    redo,
   );
 
   if (result.ignoredCount > 0) {
@@ -76,4 +101,5 @@ export function renderSummary(result: ReadResult): void {
       );
   }
   root.hidden = false;
+  heading.focus();
 }

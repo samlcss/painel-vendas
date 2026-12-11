@@ -12,6 +12,7 @@ export function mountDropZone(onResult: (result: ReadResult) => void): void {
   const progress = byId<HTMLProgressElement>("progress");
   const error = byId("error");
   const summary = byId("summary");
+  const mapping = byId("mapping");
 
   // Número da leitura mais recente: resultado, erro e progresso de uma leitura antiga são descartados.
   let current = 0;
@@ -21,6 +22,7 @@ export function mountDropZone(onResult: (result: ReadResult) => void): void {
     const isLatest = () => id === current;
     error.hidden = true;
     summary.hidden = true;
+    mapping.hidden = true;
     if (files.length !== 1) {
       status.hidden = true;
       error.textContent = "Solte um arquivo por vez: cada CSV é uma loja.";
