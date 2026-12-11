@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakerPT_BR as faker } from "@faker-js/faker";
 
-export const CABECALHO = [
+export const HEADER = [
   "data",
   "pedido",
   "cliente",
@@ -16,7 +16,7 @@ export const CABECALHO = [
   "valor_total",
   "status",
 ];
-export const CABECALHO_OUTROS = [
+export const OTHER_HEADER = [
   "dt_emissao",
   "num_pedido",
   "nome_cliente",
@@ -27,175 +27,176 @@ export const CABECALHO_OUTROS = [
   "vlr_total",
   "situacao",
 ];
-export const CANAIS = ["VENDA NFE", "REVENDA", "LOJA", "VENDA SERVIÇO"];
-export const LIMITE_BYTES = 30 * 1024 * 1024;
+export const CHANNELS = ["VENDA NFE", "REVENDA", "LOJA", "VENDA SERVIÇO"];
+export const MAX_BYTES = 30 * 1024 * 1024;
 
-export interface Venda {
-  data: Date;
-  pedido: number;
-  cliente: string;
-  canal: string;
-  tipo: "venda" | "locacao";
-  segmento: "B2C" | "B2B";
-  quantidade: number;
-  centavos: number; // inteiro, para não ter erro de arredondamento
+// Os valores (venda, locacao, faturado...) ficam em português: são dados do CSV.
+export interface Sale {
+  date: Date;
+  order: number;
+  customer: string;
+  channel: string;
+  type: "venda" | "locacao";
+  segment: "B2C" | "B2B";
+  quantity: number;
+  cents: number; // inteiro, para não ter erro de arredondamento
   status: "faturado" | "ativo" | "cancelado";
 }
 
-interface Opcoes {
-  itensPorPedido?: number; // > 1 repete o número do pedido (uma linha por item)
+interface SaleOptions {
+  itemsPerOrder?: number; // > 1 repete o número do pedido (uma linha por item)
 }
 
-export function gerarVendas(
-  qtd: number,
-  semente: number,
-  opcoes: Opcoes = {},
-): Venda[] {
-  faker.seed(semente);
-  const itens = opcoes.itensPorPedido ?? 1;
-  const inicio = new Date(2026, 11, 1);
-  const fim = new Date(2026, 11, 31);
-  const vendas: Venda[] = [];
-  let pedido = 10000;
-  while (vendas.length < qtd) {
-    pedido++;
-    const segmento = faker.helpers.arrayElement(["B2C", "B2B"] as const);
-    const cliente =
-      segmento === "B2B" ? faker.company.name() : faker.person.fullName();
-    const data = faker.date.between({ from: inicio, to: fim });
-    const canal = faker.helpers.arrayElement(CANAIS);
-    const tipo = faker.helpers.weightedArrayElement([
+export function generateSales(
+  count: number,
+  seed: number,
+  options: SaleOptions = {},
+): Sale[] {
+  faker.seed(seed);
+  const items = options.itemsPerOrder ?? 1;
+  const from = new Date(2026, 11, 1);
+  const to = new Date(2026, 11, 31);
+  const sales: Sale[] = [];
+  let order = 10000;
+  while (sales.length < count) {
+    order++;
+    const segment = faker.helpers.arrayElement(["B2C", "B2B"] as const);
+    const customer =
+      segment === "B2B" ? faker.company.name() : faker.person.fullName();
+    const date = faker.date.between({ from, to });
+    const channel = faker.helpers.arrayElement(CHANNELS);
+    const type = faker.helpers.weightedArrayElement([
       { value: "venda" as const, weight: 9 },
       { value: "locacao" as const, weight: 1 },
     ]);
     const status = faker.helpers.weightedArrayElement([
       {
-        value: tipo === "locacao" ? ("ativo" as const) : ("faturado" as const),
+        value: type === "locacao" ? ("ativo" as const) : ("faturado" as const),
         weight: 9,
       },
       { value: "cancelado" as const, weight: 1 },
     ]);
-    for (let i = 0; i < itens && vendas.length < qtd; i++) {
-      vendas.push({
-        data,
-        pedido,
-        cliente,
-        canal,
-        tipo,
-        segmento,
-        quantidade: faker.number.int({ min: 1, max: 20 }),
-        centavos: faker.number.int({ min: 1000, max: 1_000_000 }),
+    for (let i = 0; i < items && sales.length < count; i++) {
+      sales.push({
+        date,
+        order,
+        customer,
+        channel,
+        type,
+        segment,
+        quantity: faker.number.int({ min: 1, max: 20 }),
+        cents: faker.number.int({ min: 1000, max: 1_000_000 }),
         status,
       });
     }
   }
-  return vendas;
+  return sales;
 }
 
-const doisDigitos = (n: number) => String(n).padStart(2, "0");
+const pad2 = (n: number) => String(n).padStart(2, "0");
 
-export function dataBR(d: Date, comHora = false): string {
-  const dia = `${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}/${d.getFullYear()}`;
-  return comHora
-    ? `${dia} ${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}`
-    : dia;
+export function formatDateBR(d: Date, withTime = false): string {
+  const day = `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`;
+  return withTime
+    ? `${day} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+    : day;
 }
 
-const formatoBR = new Intl.NumberFormat("pt-BR", {
+const brNumber = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-export const valorBR = (centavos: number) => formatoBR.format(centavos / 100); // 1.249,90
-export const valorUS = (centavos: number) => (centavos / 100).toFixed(2); // 1249.90
+export const formatValueBR = (cents: number) => brNumber.format(cents / 100); // 1.249,90
+export const formatValueUS = (cents: number) => (cents / 100).toFixed(2); // 1249.90
 
 // Aspas só quando preciso, como um ERP faria (ex.: "Silva, Souza e Associados").
-function celula(valor: string, sep: string): string {
-  return valor.includes(sep) || valor.includes('"') || valor.includes("\n")
-    ? `"${valor.replaceAll('"', '""')}"`
-    : valor;
+function cell(value: string, sep: string): string {
+  return value.includes(sep) || value.includes('"') || value.includes("\n")
+    ? `"${value.replaceAll('"', '""')}"`
+    : value;
 }
 
-interface Formato {
+interface CsvFormat {
   sep?: string;
-  cabecalho?: string[];
-  valor?: (centavos: number) => string;
-  comHora?: boolean;
+  header?: string[];
+  formatValue?: (cents: number) => string;
+  withTime?: boolean;
 }
 
-export function paraCSV(vendas: Venda[], formato: Formato = {}): string {
-  const sep = formato.sep ?? ";";
-  const valor = formato.valor ?? valorBR;
-  const linhas = [(formato.cabecalho ?? CABECALHO).join(sep)];
-  for (const v of vendas) {
-    const campos = [
-      dataBR(v.data, formato.comHora),
-      String(v.pedido),
-      v.cliente,
-      v.canal,
-      v.tipo,
-      v.segmento,
-      String(v.quantidade),
-      valor(v.centavos),
-      v.status,
+export function toCsv(sales: Sale[], format: CsvFormat = {}): string {
+  const sep = format.sep ?? ";";
+  const formatValue = format.formatValue ?? formatValueBR;
+  const lines = [(format.header ?? HEADER).join(sep)];
+  for (const s of sales) {
+    const fields = [
+      formatDateBR(s.date, format.withTime),
+      String(s.order),
+      s.customer,
+      s.channel,
+      s.type,
+      s.segment,
+      String(s.quantity),
+      formatValue(s.cents),
+      s.status,
     ];
-    linhas.push(campos.map((c) => celula(c, sep)).join(sep));
+    lines.push(fields.map((f) => cell(f, sep)).join(sep));
   }
-  return `${linhas.join("\r\n")}\r\n`;
+  return `${lines.join("\r\n")}\r\n`;
 }
 
-export function comLixo(csv: string, vendas: Venda[]): string {
-  const total = vendas.reduce((soma, v) => soma + v.centavos, 0);
+export function withJunk(csv: string, sales: Sale[]): string {
+  const total = sales.reduce((sum, s) => sum + s.cents, 0);
   return (
     "RELATÓRIO DE VENDAS - LOJA CENTRO\r\n" +
     "Período: 01/12/2026 a 31/12/2026\r\n" +
     "\r\n" +
     csv +
-    `Total;;;;;;;${valorBR(total)};\r\n`
+    `Total;;;;;;;${formatValueBR(total)};\r\n`
   );
 }
 
 // Início de um arquivo ZIP (assinatura PK\x03\x04), como um .xlsx renomeado para .csv.
-export function zipFalso(): Uint8Array {
+export function fakeZip(): Uint8Array {
   const bytes = new Uint8Array(512);
   bytes.set([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00]);
   return bytes;
 }
 
 // Repete o conteúdo até passar de 30 MB (mais rápido que gerar linhas novas).
-export function grandeDemais(csv: string): string {
-  const [cabecalho, ...resto] = csv.split("\r\n");
-  const corpo = `${resto.join("\r\n")}`;
-  const vezes = Math.ceil((LIMITE_BYTES + 1) / Buffer.byteLength(corpo)) + 1;
-  return `${cabecalho}\r\n${corpo.repeat(vezes)}`;
+export function tooLarge(csv: string): string {
+  const [header, ...rest] = csv.split("\r\n");
+  const body = rest.join("\r\n");
+  const times = Math.ceil((MAX_BYTES + 1) / Buffer.byteLength(body)) + 1;
+  return `${header}\r\n${body.repeat(times)}`;
 }
 
-export function gerarTodas(): Record<string, string | Uint8Array> {
-  const pequeno = gerarVendas(1000, 1);
-  const csvPequeno = paraCSV(pequeno);
-  const lixo = gerarVendas(200, 2);
+export function generateAll(): Record<string, string | Uint8Array> {
+  const small = generateSales(1000, 1);
+  const smallCsv = toCsv(small);
+  const junk = generateSales(200, 2);
   return {
-    "pequeno.csv": csvPequeno,
-    "grande.csv": paraCSV(gerarVendas(100_000, 3)),
+    "pequeno.csv": smallCsv,
+    "grande.csv": toCsv(generateSales(100_000, 3)),
     // latin1 do Node grava os acentos no mesmo byte que o Windows-1252 (Ç = 0xC7).
-    "windows1252.csv": Buffer.from(paraCSV(gerarVendas(300, 4)), "latin1"),
-    "virgula.csv": paraCSV(pequeno, { sep: ",", valor: valorUS }),
-    "com_lixo.csv": comLixo(paraCSV(lixo), lixo),
-    "por_item.csv": paraCSV(gerarVendas(1000, 5, { itensPorPedido: 3 })),
-    "outros_nomes.csv": paraCSV(gerarVendas(300, 6), {
-      cabecalho: CABECALHO_OUTROS,
-      comHora: true,
+    "windows1252.csv": Buffer.from(toCsv(generateSales(300, 4)), "latin1"),
+    "virgula.csv": toCsv(small, { sep: ",", formatValue: formatValueUS }),
+    "com_lixo.csv": withJunk(toCsv(junk), junk),
+    "por_item.csv": toCsv(generateSales(1000, 5, { itemsPerOrder: 3 })),
+    "outros_nomes.csv": toCsv(generateSales(300, 6), {
+      header: OTHER_HEADER,
+      withTime: true,
     }),
-    "vazio.csv": `${CABECALHO.join(";")}\r\n`,
-    "falso.csv": zipFalso(),
-    "grande_demais.csv": grandeDemais(csvPequeno),
+    "vazio.csv": `${HEADER.join(";")}\r\n`,
+    "falso.csv": fakeZip(),
+    "grande_demais.csv": tooLarge(smallCsv),
   };
 }
 
 if (import.meta.main) {
-  const pasta = join(import.meta.dirname, "..", "amostras");
-  mkdirSync(pasta, { recursive: true });
-  for (const [nome, conteudo] of Object.entries(gerarTodas())) {
-    writeFileSync(join(pasta, nome), conteudo);
-    console.log(`amostras/${nome}`);
+  const dir = join(import.meta.dirname, "..", "amostras");
+  mkdirSync(dir, { recursive: true });
+  for (const [name, content] of Object.entries(generateAll())) {
+    writeFileSync(join(dir, name), content);
+    console.log(`amostras/${name}`);
   }
 }

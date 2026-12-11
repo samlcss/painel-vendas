@@ -41,6 +41,6 @@ Nomes e cores ficam só em `src/config.ts` (valores provisórios).
 
 ## Publicação (GitHub Pages)
 
-A Action `.github/workflows/ci.yml` roda lint, tipos, testes e build em todo push e pull request.
+A Action `.github/workflows/ci.yml` roda lint, tipos, testes e build em todo push, em qualquer branch (o que cobre os pull requests).
 O deploy só acontece na `main` **e** com o repositório público.
 Quando tornar o repositório público: em *Settings → Pages → Source*, escolha **GitHub Actions**.
