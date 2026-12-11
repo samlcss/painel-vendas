@@ -2,11 +2,34 @@ import { applyColors, labels } from "./config.ts";
 import { byId } from "./dom.ts";
 import "./estilo.css";
 import { mountDropZone } from "./leitura/caixa.ts";
+import type { ReadResult } from "./leitura/ler.ts";
 import { renderSummary } from "./leitura/resumo.ts";
+import type { Mapping } from "./mapeamento/campos.ts";
+import { headerSignature, loadMapping } from "./mapeamento/memoria.ts";
+import { suggestMapping } from "./mapeamento/sugerir.ts";
+import { showMapping } from "./mapeamento/tela.ts";
 
 applyColors(document.documentElement);
 // textContent, nunca innerHTML (regra de segurança 3).
 byId("title").textContent = labels.title;
 byId("subtitle").textContent = labels.subtitle;
 
-mountDropZone(renderSummary);
+function showResult(result: ReadResult, mapping: Mapping): void {
+  renderSummary(result, mapping, () => {
+    byId("summary").hidden = true;
+    showMapping(result, mapping, (chosen) => showResult(result, chosen));
+  });
+}
+
+// Formato já conhecido abre direto; formato novo pergunta (com a sugestão pronta).
+mountDropZone((result) => {
+  const saved = loadMapping(
+    headerSignature(result.header),
+    result.header.length,
+  );
+  if (saved) showResult(result, saved);
+  else
+    showMapping(result, suggestMapping(result.header), (chosen) =>
+      showResult(result, chosen),
+    );
+});

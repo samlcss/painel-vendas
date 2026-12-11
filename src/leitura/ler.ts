@@ -2,7 +2,6 @@ import Papa from "papaparse";
 import { decodeText, type Encoding } from "./codificacao.ts";
 import { detectDelimiter } from "./separador.ts";
 import { MAX_COLUMNS, MAX_ROWS, ReadError, validateBytes } from "./validar.ts";
-import { formatDateBR, parseDateBR } from "./valores.ts";
 
 // Folga sobre MAX_ROWS para linhas de título e de total. Também limita a memória do Papa Parse.
 const PARSE_LIMIT = MAX_ROWS + 1000;
@@ -29,7 +28,6 @@ export interface ReadResult {
   ignoredCount: number;
   ignoredByReason: Record<string, number>;
   ignored: IgnoredRow[]; // só as primeiras MAX_LISTED, para o resumo não ficar enorme
-  period: { from: string; to: string } | null;
 }
 
 export type Progress = (percent: number, label: string) => void;
@@ -61,31 +59,6 @@ function modalWidth(raw: string[][]): number {
     }
   }
   return width;
-}
-
-// shortcut: acha a coluna de data pelo conteúdo (80% das 200 primeiras células preenchidas).
-// A etapa 2 troca isso pela coluna escolhida no mapeamento.
-function findPeriod(rows: string[][], width: number): ReadResult["period"] {
-  const sample = rows.slice(0, 200);
-  for (let col = 0; col < width; col++) {
-    const filled = sample.filter((row) => row[col].trim() !== "");
-    const dates = filled.filter((row) => parseDateBR(row[col]));
-    if (filled.length === 0 || dates.length / filled.length < 0.8) continue;
-    let min = Number.POSITIVE_INFINITY;
-    let max = Number.NEGATIVE_INFINITY;
-    for (const row of rows) {
-      const date = parseDateBR(row[col]);
-      if (date) {
-        min = Math.min(min, date.getTime());
-        max = Math.max(max, date.getTime());
-      }
-    }
-    return {
-      from: formatDateBR(new Date(min)),
-      to: formatDateBR(new Date(max)),
-    };
-  }
-  return null;
 }
 
 const tooManyRows = () =>
@@ -191,6 +164,5 @@ export function readCsv(
     ignoredCount,
     ignoredByReason,
     ignored,
-    period: findPeriod(rows, width),
   };
 }
