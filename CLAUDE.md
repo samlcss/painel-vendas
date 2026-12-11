@@ -159,13 +159,15 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 
 | # | Etapa | Pronto quando |
 |---|---|---|
-| 0 | **Base**: Vite + TS, Vitest, Playwright, lint, `config.ts`, gerador de amostras, deploy no GitHub Pages por GitHub Action. | O site publicado abre uma página "em construção" e os testes rodam na Action. |
+| 0 | **Base**: Vite + TS, Vitest, Playwright, lint, `config.ts`, gerador de amostras, deploy no GitHub Pages por GitHub Action. | Os testes e o build rodam na Action. O deploy no Pages fica pronto, mas só liga quando o repositório for público (ver nota abaixo). |
 | 1 | **Leitura segura**: caixa de soltar, validações, codificação, separador, números e datas BR, linhas de lixo, Web Worker, resumo da leitura. | Todos os arquivos da seção 7 dão o resultado esperado em testes automáticos. |
 | 2 | **Mapeamento de colunas**: tela, sugestão automática, memória no `localStorage`. | `outros_nomes.csv` abre certo depois de mapear, e da segunda vez abre direto. |
 | 3 | **Cálculos**: funções puras de agregação (por dia, por canal, locações, cancelados fora, pedidos distintos). | Testes com números conferidos à mão. |
 | 4 | **Painel**: cartões e gráficos com ECharts, filtro de período. Nomes e cores definidos com o usuário. | `grande.csv` mostra o painel em menos de 3 s. |
 | 5 | **Metas**: tela de metas e gráficos de meta x realizado. | Meta digitada continua lá depois de recarregar a página. |
 | 6 | **Acabamento**: celular, acessibilidade (teclado, contraste), mensagens de erro revisadas. | Usuário aprova usando no computador e no celular. |
+
+> **Nota sobre o Pages:** o repositório começa **privado**. No plano grátis do GitHub, o Pages só funciona em repositório público. Enquanto for privado, o usuário testa localmente (`npm run dev`). Quando o usuário tornar o repositório público, o deploy passa a valer.
 
 ---
 
