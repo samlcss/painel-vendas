@@ -189,7 +189,7 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
      O worker **não altera nenhum arquivo**.
   3. O construtor **analisa cada ponto da revisão** e mostra ao usuário uma tabela: ponto, **concordo / não concordo**, e o motivo em uma frase. Depois **para** e espera.
   4. O usuário confirma o que aceitar. O construtor corrige só isso e roda os testes de novo.
-  5. O construtor abre o pull request com `gh`. A descrição traz: o que a etapa faz, como testar, e o resumo da revisão (o que foi aceito, o que foi recusado e por quê).
+  5. O construtor abre o pull request com `gh`. A descrição traz só: o que a etapa faz e como testar. A análise da revisão (concordo / não concordo) fica só no chat, no passo 3, e não vai para o pull request.
   6. O usuário aprova e faz o merge (pelo GitHub mobile). O construtor **nunca** faz merge.
 - **Uma revisão por etapa**, não por arquivo. Isso economiza o limite do revisor.
 
