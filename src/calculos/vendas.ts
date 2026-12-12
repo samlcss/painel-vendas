@@ -169,3 +169,15 @@ export function matchingValues(
 ): string[] {
   return values.filter((value) => GUESS[kind].test(normalizeName(value)));
 }
+
+// Só as linhas entre os dois dias (aaaa-mm-dd, inclusive). Texto vazio = sem limite.
+export function filterByPeriod(
+  lines: SaleLine[],
+  from: string,
+  to: string,
+): SaleLine[] {
+  return lines.filter(
+    (line) =>
+      (from === "" || line.day >= from) && (to === "" || line.day <= to),
+  );
+}

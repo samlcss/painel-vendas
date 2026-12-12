@@ -22,6 +22,7 @@ export function mountDropZone(onResult: (result: ReadResult) => void): void {
     const isLatest = () => id === current;
     error.hidden = true;
     summary.hidden = true;
+    byId("dashboard").hidden = true;
     mapping.hidden = true;
     if (files.length !== 1) {
       status.hidden = true;
