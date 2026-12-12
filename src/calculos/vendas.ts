@@ -1,0 +1,161 @@
+import { parseDateBR, parseNumberBR } from "../leitura/valores.ts";
+import type { Mapping } from "../mapeamento/campos.ts";
+import { normalizeName } from "../mapeamento/sugerir.ts";
+
+// Funções puras: recebem as linhas do CSV e o mapeamento, devolvem números. Nada de tela aqui.
+// Dinheiro é somado em centavos (inteiros) e só vira reais no fim, para 0,10 + 0,20 dar 0,30.
+
+export interface Options {
+  cancelledStatuses: string[]; // valores da coluna Status que contam como cancelado
+  rentalTypes: string[]; // valores da coluna Tipo que contam como locação
+}
+
+export interface SaleLine {
+  day: string; // aaaa-mm-dd
+  cents: number;
+  channel: string;
+  order: string | null; // null: sem coluna de pedido, cada linha é um pedido
+  rental: boolean;
+}
+
+export interface Prepared {
+  sales: SaleLine[]; // só o que entra nas somas (sem cancelados)
+  cancelled: { lines: number; value: number };
+  invalidLines: number; // data ou valor ilegível
+}
+
+const toReais = (cents: number) => Math.round(cents) / 100;
+const NO_CHANNEL = "(sem canal)";
+
+export function prepareSales(
+  rows: string[][],
+  mapping: Mapping,
+  options: Options,
+): Prepared {
+  const cancelledSet = new Set(options.cancelledStatuses.map(normalizeName));
+  const rentalSet = new Set(options.rentalTypes.map(normalizeName));
+  const { date, value, channel, order, type, status } = mapping;
+  const result: Prepared = {
+    sales: [],
+    cancelled: { lines: 0, value: 0 },
+    invalidLines: 0,
+  };
+  let cancelledCents = 0;
+
+  for (const row of rows) {
+    const day = parseDateBR(row[date as number]);
+    const amount = parseNumberBR(row[value as number]);
+    if (!day || amount === null) {
+      result.invalidLines++;
+      continue;
+    }
+    const cents = Math.round(amount * 100);
+    if (status !== null && cancelledSet.has(normalizeName(row[status]))) {
+      result.cancelled.lines++;
+      cancelledCents += cents;
+      continue;
+    }
+    result.sales.push({
+      day: day.toISOString().slice(0, 10),
+      cents,
+      channel: row[channel as number].trim() || NO_CHANNEL,
+      order: order === null ? null : row[order].trim() || null,
+      rental: type !== null && rentalSet.has(normalizeName(row[type])),
+    });
+  }
+  result.cancelled.value = toReais(cancelledCents);
+  return result;
+}
+
+// Pedido distinto: o mesmo número em várias linhas (um por item) conta uma vez.
+// Linha sem número de pedido conta como um pedido próprio.
+function countOrders(lines: SaleLine[]): number {
+  const seen = new Set<string>();
+  let withoutNumber = 0;
+  for (const line of lines) {
+    if (line.order === null) withoutNumber++;
+    else seen.add(line.order);
+  }
+  return seen.size + withoutNumber;
+}
+
+export function totals(lines: SaleLine[]) {
+  let salesCents = 0;
+  let rentalCents = 0;
+  for (const line of lines) {
+    if (line.rental) rentalCents += line.cents;
+    else salesCents += line.cents;
+  }
+  const orders = countOrders(lines);
+  return {
+    total: toReais(salesCents + rentalCents),
+    salesValue: toReais(salesCents),
+    rentalValue: toReais(rentalCents),
+    orders,
+    lines: lines.length,
+    averageTicket:
+      orders === 0 ? 0 : toReais((salesCents + rentalCents) / orders),
+  };
+}
+
+function groupBy(lines: SaleLine[], keyOf: (line: SaleLine) => string) {
+  const groups = new Map<string, SaleLine[]>();
+  for (const line of lines) {
+    const key = keyOf(line);
+    const group = groups.get(key);
+    if (group) group.push(line);
+    else groups.set(key, [line]);
+  }
+  return groups;
+}
+
+const sumCents = (lines: SaleLine[]) =>
+  lines.reduce((sum, line) => sum + line.cents, 0);
+
+// Dias sem venda não aparecem. shortcut: se o gráfico precisar do dia zerado, preencher na etapa 4.
+export function byDay(lines: SaleLine[]) {
+  return [...groupBy(lines, (line) => line.day)]
+    .map(([day, group]) => ({
+      day,
+      total: toReais(sumCents(group)),
+      orders: countOrders(group),
+    }))
+    .sort((a, b) => a.day.localeCompare(b.day));
+}
+
+// Do maior para o menor. share = fatia do total (0 a 1, 3 casas).
+// shortcut: "Loja" e "LOJA" são canais diferentes aqui; juntar só se o arquivo real misturar.
+export function byChannel(lines: SaleLine[]) {
+  const all = sumCents(lines);
+  return [...groupBy(lines, (line) => line.channel)]
+    .map(([channel, group]) => {
+      const cents = sumCents(group);
+      return {
+        channel,
+        total: toReais(cents),
+        orders: countOrders(group),
+        share: all === 0 ? 0 : Math.round((cents / all) * 1000) / 1000,
+      };
+    })
+    .sort((a, b) => b.total - a.total || a.channel.localeCompare(b.channel));
+}
+
+// Valores diferentes de uma coluna, para a pessoa marcar quais são "cancelado" ou "locação".
+export function distinctValues(rows: string[][], col: number): string[] {
+  const values = new Set<string>();
+  for (const row of rows) {
+    const cell = row[col].trim();
+    if (cell !== "") values.add(cell);
+  }
+  return [...values].sort((a, b) => a.localeCompare(b));
+}
+
+const GUESS = { cancelled: /cancel|estorn/, rental: /locac|aluguel/ } as const;
+
+// Palpite para já vir marcado: valores que parecem cancelado/estornado ou locação/aluguel.
+export function matchingValues(
+  values: string[],
+  kind: keyof typeof GUESS,
+): string[] {
+  return values.filter((value) => GUESS[kind].test(normalizeName(value)));
+}
