@@ -3,7 +3,7 @@
 Solte o CSV de vendas de uma loja e veja um painel com gráficos.
 Tudo roda no navegador: **os dados nunca saem do seu computador**.
 
-> Em construção. Etapa atual: **2 — Mapeamento de colunas** (ver `CLAUDE.md`, seção 8).
+> Em construção. Etapa atual: **3 — Cálculos** (ver `CLAUDE.md`, seção 8).
 
 ## Como rodar
 
@@ -56,6 +56,22 @@ Depois da leitura, o site pergunta **quais colunas são quais**: Data, Valor e C
 - O período do resumo usa a coluna de data escolhida.
 
 O código fica em `src/mapeamento/`.
+
+### Cálculos
+
+Funções puras em `src/calculos/vendas.ts` (sem tela). Os testes usam números conferidos à mão.
+
+| Função | O que devolve |
+|---|---|
+| `prepareSales` | Lê as linhas com o mapeamento. Tira os **cancelados** das somas (e conta quantos e quanto valiam) e separa linhas com data ou valor ilegível. |
+| `totals` | Total, vendas, **locações**, **pedidos distintos** (o mesmo número em várias linhas conta uma vez), linhas e ticket médio. |
+| `byDay` | Total e pedidos por dia, em ordem. A hora da data é ignorada. |
+| `byChannel` | Total, pedidos e fatia de cada canal, do maior para o menor. |
+| `distinctValues`, `matchingValues` | Valores de uma coluna (Status, Tipo) para a pessoa marcar quais são "cancelado" e "locação", com palpite. A tela para isso vem na etapa 4. |
+
+- Dinheiro é somado em **centavos** (inteiros): `0,10` dez vezes dá `1,00`, sem erro de arredondamento.
+- Sem coluna de Pedido, cada linha é um pedido. Sem Status, nada é cancelado. Sem Tipo, nada é locação.
+- Dias sem venda não aparecem em `byDay`; `Loja` e `LOJA` são canais diferentes.
 
 ## Tecnologias
 
