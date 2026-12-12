@@ -26,14 +26,20 @@ export interface Prepared {
 
 const toReais = (cents: number) => Math.round(cents) / 100;
 const NO_CHANNEL = "(sem canal)";
+// Célula que não existe (linha curta, campo sem coluna) é tratada como vazia.
+const cell = (row: string[], col: number | null) =>
+  col === null ? "" : (row[col] ?? "");
 
 export function prepareSales(
   rows: string[][],
   mapping: Mapping,
   options: Options,
 ): Prepared {
-  const cancelledSet = new Set(options.cancelledStatuses.map(normalizeName));
-  const rentalSet = new Set(options.rentalTypes.map(normalizeName));
+  // Texto vazio nas opções não pode casar com células em branco.
+  const toSet = (list: string[]) =>
+    new Set(list.map(normalizeName).filter(Boolean));
+  const cancelledSet = toSet(options.cancelledStatuses);
+  const rentalSet = toSet(options.rentalTypes);
   const { date, value, channel, order, type, status } = mapping;
   const result: Prepared = {
     sales: [],
@@ -43,14 +49,14 @@ export function prepareSales(
   let cancelledCents = 0;
 
   for (const row of rows) {
-    const day = parseDateBR(row[date as number]);
-    const amount = parseNumberBR(row[value as number]);
+    const day = parseDateBR(cell(row, date));
+    const amount = parseNumberBR(cell(row, value));
     if (!day || amount === null) {
       result.invalidLines++;
       continue;
     }
     const cents = Math.round(amount * 100);
-    if (status !== null && cancelledSet.has(normalizeName(row[status]))) {
+    if (cancelledSet.has(normalizeName(cell(row, status)))) {
       result.cancelled.lines++;
       cancelledCents += cents;
       continue;
@@ -58,9 +64,9 @@ export function prepareSales(
     result.sales.push({
       day: day.toISOString().slice(0, 10),
       cents,
-      channel: row[channel as number].trim() || NO_CHANNEL,
-      order: order === null ? null : row[order].trim() || null,
-      rental: type !== null && rentalSet.has(normalizeName(row[type])),
+      channel: cell(row, channel).trim() || NO_CHANNEL,
+      order: order === null ? null : cell(row, order).trim() || null,
+      rental: rentalSet.has(normalizeName(cell(row, type))),
     });
   }
   result.cancelled.value = toReais(cancelledCents);
@@ -123,20 +129,24 @@ export function byDay(lines: SaleLine[]) {
     .sort((a, b) => a.day.localeCompare(b.day));
 }
 
-// Do maior para o menor. share = fatia do total (0 a 1, 3 casas).
+// Do maior para o menor. share = fatia do total (0 a 1, 3 casas). Com estornos (valores negativos) a fatia pode sair negativa ou acima de 1: é o que a conta dá.
 // shortcut: "Loja" e "LOJA" são canais diferentes aqui; juntar só se o arquivo real misturar.
 export function byChannel(lines: SaleLine[]) {
-  const all = sumCents(lines);
-  return [...groupBy(lines, (line) => line.channel)]
-    .map(([channel, group]) => {
-      const cents = sumCents(group);
-      return {
-        channel,
-        total: toReais(cents),
-        orders: countOrders(group),
-        share: all === 0 ? 0 : Math.round((cents / all) * 1000) / 1000,
-      };
-    })
+  const groups = [...groupBy(lines, (line) => line.channel)].map(
+    ([channel, group]) => ({
+      channel,
+      cents: sumCents(group),
+      orders: countOrders(group),
+    }),
+  );
+  const all = groups.reduce((sum, group) => sum + group.cents, 0);
+  return groups
+    .map(({ channel, cents, orders }) => ({
+      channel,
+      total: toReais(cents),
+      orders,
+      share: all === 0 ? 0 : Math.round((cents / all) * 1000) / 1000,
+    }))
     .sort((a, b) => b.total - a.total || a.channel.localeCompare(b.channel));
 }
 
@@ -144,8 +154,8 @@ export function byChannel(lines: SaleLine[]) {
 export function distinctValues(rows: string[][], col: number): string[] {
   const values = new Set<string>();
   for (const row of rows) {
-    const cell = row[col].trim();
-    if (cell !== "") values.add(cell);
+    const text = cell(row, col).trim();
+    if (text !== "") values.add(text);
   }
   return [...values].sort((a, b) => a.localeCompare(b));
 }

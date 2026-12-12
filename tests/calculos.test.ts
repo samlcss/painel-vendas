@@ -146,6 +146,133 @@ describe("byChannel", () => {
   });
 });
 
+describe("casos de borda", () => {
+  const line = (
+    day: string,
+    order: string,
+    value: string,
+    extra: Partial<Record<"channel" | "type", string>> = {},
+  ) => [
+    day,
+    order,
+    extra.channel ?? "LOJA",
+    extra.type ?? "venda",
+    "faturado",
+    value,
+  ];
+
+  it("byDay ordena mesmo com as linhas fora de ordem", () => {
+    const { sales } = prepareSales(
+      [
+        line("09/12/2026", "1", "1,00"),
+        line("02/12/2026", "2", "2,00"),
+        line("05/12/2026", "3", "3,00"),
+      ],
+      mapping,
+      options,
+    );
+    expect(byDay(sales).map((d) => d.day)).toEqual([
+      "2026-12-02",
+      "2026-12-05",
+      "2026-12-09",
+    ]);
+  });
+
+  it("valor negativo (estorno) subtrai do total", () => {
+    const { sales, invalidLines } = prepareSales(
+      [line("05/12/2026", "1", "100,00"), line("05/12/2026", "2", "-30,00")],
+      mapping,
+      options,
+    );
+    expect(invalidLines).toBe(0);
+    expect(totals(sales).total).toBe(70);
+    expect(byDay(sales)[0].total).toBe(70);
+  });
+
+  it("soma zero não vira -0", () => {
+    const { sales } = prepareSales(
+      [line("05/12/2026", "1", "10,00"), line("05/12/2026", "2", "-10,00")],
+      mapping,
+      options,
+    );
+    expect(Object.is(totals(sales).total, 0)).toBe(true);
+    expect(Object.is(byDay(sales)[0].total, 0)).toBe(true);
+  });
+
+  it("sem coluna de tipo nada é locação", () => {
+    const { sales } = prepareSales(
+      [line("05/12/2026", "1", "10,00", { type: "locacao" })],
+      { ...mapping, type: null },
+      options,
+    );
+    expect(totals(sales).rentalValue).toBe(0);
+    expect(totals(sales).salesValue).toBe(10);
+  });
+
+  it("pedido vazio com a coluna mapeada conta uma linha por pedido", () => {
+    const { sales } = prepareSales(
+      [line("05/12/2026", "", "1,00"), line("05/12/2026", " ", "2,00")],
+      mapping,
+      options,
+    );
+    expect(totals(sales).orders).toBe(2);
+  });
+
+  it("aceita número americano", () => {
+    const { sales } = prepareSales(
+      [line("05/12/2026", "1", "1249.90")],
+      mapping,
+      options,
+    );
+    expect(totals(sales).total).toBe(1249.9);
+  });
+
+  it("linha curta não quebra: vira linha ilegível", () => {
+    const { sales, invalidLines } = prepareSales(
+      [["05/12/2026"], line("05/12/2026", "1", "5,00")],
+      mapping,
+      options,
+    );
+    expect(invalidLines).toBe(1);
+    expect(sales).toHaveLength(1);
+  });
+
+  it("sem coluna de data ou valor, tudo é ilegível (sem erro)", () => {
+    const data = prepareSales(rows, { ...mapping, date: null }, options);
+    expect(data.sales).toHaveLength(0);
+    expect(data.invalidLines).toBe(rows.length);
+  });
+
+  it("sem coluna de canal, cai em '(sem canal)'", () => {
+    const { sales } = prepareSales(
+      [line("05/12/2026", "1", "5,00")],
+      { ...mapping, channel: null },
+      options,
+    );
+    expect(byChannel(sales)[0].channel).toBe("(sem canal)");
+  });
+
+  it("texto vazio nas opções não marca células em branco", () => {
+    const blankStatus = [["05/12/2026", "1", "LOJA", "", "", "5,00"]];
+    const { sales, cancelled } = prepareSales(blankStatus, mapping, {
+      cancelledStatuses: ["", "---"],
+      rentalTypes: [" "],
+    });
+    expect(cancelled.lines).toBe(0);
+    expect(sales).toHaveLength(1);
+    expect(sales[0].rental).toBe(false);
+  });
+
+  it("listas vazias dão resultado vazio", () => {
+    expect(byChannel([])).toEqual([]);
+    expect(byDay([])).toEqual([]);
+  });
+
+  it("distinctValues ignora vazios e espaços", () => {
+    expect(distinctValues([[" a "], [""], ["  "], ["a"]], 0)).toEqual(["a"]);
+  });
+});
+
 describe("valores para a pessoa escolher", () => {
   it("lista os valores distintos de uma coluna", () => {
     expect(distinctValues(rows, 4)).toEqual([
