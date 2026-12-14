@@ -1,4 +1,5 @@
 import { byId } from "../dom.ts";
+import { hideDashboard } from "../painel/tela.ts";
 import { readFile } from "./cliente.ts";
 import type { ReadResult } from "./ler.ts";
 import { ReadError } from "./validar.ts";
@@ -22,6 +23,7 @@ export function mountDropZone(onResult: (result: ReadResult) => void): void {
     const isLatest = () => id === current;
     error.hidden = true;
     summary.hidden = true;
+    hideDashboard();
     mapping.hidden = true;
     if (files.length !== 1) {
       status.hidden = true;

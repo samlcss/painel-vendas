@@ -4,6 +4,7 @@ import {
   byChannel,
   byDay,
   distinctValues,
+  filterByPeriod,
   matchingValues,
   prepareSales,
   totals,
@@ -143,6 +144,21 @@ describe("byChannel", () => {
     const blank = [["05/12/2026", "1", "  ", "venda", "faturado", "10,00"]];
     const { sales } = prepareSales(blank, mapping, options);
     expect(byChannel(sales)[0].channel).toBe("(sem canal)");
+  });
+});
+
+describe("filterByPeriod", () => {
+  const { sales } = prepareSales(rows, mapping, options); // dias 05 e 06
+  it("sem limites devolve tudo", () => {
+    expect(filterByPeriod(sales, "", "")).toHaveLength(4);
+  });
+  it("de/até incluem o próprio dia", () => {
+    expect(filterByPeriod(sales, "2026-12-06", "")).toHaveLength(1);
+    expect(filterByPeriod(sales, "", "2026-12-05")).toHaveLength(3);
+    expect(filterByPeriod(sales, "2026-12-05", "2026-12-05")).toHaveLength(3);
+  });
+  it("período sem vendas dá lista vazia", () => {
+    expect(filterByPeriod(sales, "2027-01-01", "")).toEqual([]);
   });
 });
 

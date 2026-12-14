@@ -8,6 +8,7 @@ import type { Mapping } from "./mapeamento/campos.ts";
 import { headerSignature, loadMapping } from "./mapeamento/memoria.ts";
 import { suggestMapping } from "./mapeamento/sugerir.ts";
 import { showMapping } from "./mapeamento/tela.ts";
+import { hideDashboard, showDashboard } from "./painel/tela.ts";
 
 applyColors(document.documentElement);
 // textContent, nunca innerHTML (regra de segurança 3).
@@ -17,8 +18,10 @@ byId("subtitle").textContent = labels.subtitle;
 function showResult(result: ReadResult, mapping: Mapping): void {
   renderSummary(result, mapping, () => {
     byId("summary").hidden = true;
+    hideDashboard();
     showMapping(result, mapping, (chosen) => showResult(result, chosen));
   });
+  showDashboard(result, mapping, headerSignature(result.header)); // por último: leva o foco
 }
 
 // Formato já conhecido abre direto; formato novo pergunta (com a sugestão pronta).

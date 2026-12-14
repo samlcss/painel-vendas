@@ -3,7 +3,7 @@
 Solte o CSV de vendas de uma loja e veja um painel com gráficos.
 Tudo roda no navegador: **os dados nunca saem do seu computador**.
 
-> Em construção. Etapa atual: **3 — Cálculos** (ver `CLAUDE.md`, seção 8).
+> Em construção. Etapa atual: **4 — Painel** (ver `CLAUDE.md`, seção 8).
 
 ## Como rodar
 
@@ -73,9 +73,21 @@ Funções puras em `src/calculos/vendas.ts` (sem tela). Os testes usam números 
 - Sem coluna de Pedido, cada linha é um pedido. Sem Status, nada é cancelado. Sem Tipo, nada é locação.
 - Dias sem venda não aparecem em `byDay`; `Loja` e `LOJA` são canais diferentes.
 
+### Painel
+
+Depois do mapeamento, o site mostra o painel (`src/painel/`):
+
+- **Cartões:** Faturamento, Pedidos (distintos) e Ticket médio.
+- **Gráficos (Apache ECharts):** faturamento por dia (linha) e por canal (barras). Passe o mouse para ver o valor.
+- **Período:** campos "De" e "até" filtram tudo (cartões e gráficos).
+- **Cancelados:** se o arquivo tem coluna de Status, aparece uma lista com cada valor encontrado. Os que parecem cancelado (`cancel…`, `estorn…`) já vêm marcados; os marcados ficam fora de todas as somas. A escolha fica no `localStorage`, pelo formato do arquivo.
+- Abaixo da lista, uma linha diz quantas linhas entraram nas somas, quantas canceladas ficaram de fora (e o valor delas) e quantas não tinham data ou valor legível.
+- Nomes dos cartões e gráficos e as cores ficam em `src/config.ts` (azul e cinza sóbrio).
+- O ECharts é importado só nas partes usadas (linha, barras, eixos, tooltip, canvas). Locações ainda não aparecem no painel (as funções existem em `src/calculos/`).
+
 ## Tecnologias
 
-TypeScript + Vite, Tailwind CSS, Papa Parse, Biome, Vitest, Playwright.
+TypeScript + Vite, Tailwind CSS, Papa Parse, Apache ECharts, Biome, Vitest, Playwright.
 Nomes e cores ficam só em `src/config.ts` (valores provisórios).
 
 ## Segurança
