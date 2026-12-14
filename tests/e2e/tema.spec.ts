@@ -65,6 +65,27 @@ test("abre no modo claro e o botão liga e desliga o modo noturno", async ({
   );
 });
 
+test("o botão mostra a lua no modo claro e o sol no escuro, com cores invertidas", async ({
+  page,
+}) => {
+  const moon = toggle(page).locator('[data-icon="lua"]');
+  const sun = toggle(page).locator('[data-icon="sol"]');
+  await expect(moon).toBeVisible();
+  await expect(sun).toBeHidden();
+  // fundo escuro no modo claro (cor do texto do tema)
+  await expect(toggle(page)).toHaveCSS(
+    "background-color",
+    rgb(palettes.padrao.claro.foreground),
+  );
+  await toggle(page).click();
+  await expect(sun).toBeVisible();
+  await expect(moon).toBeHidden();
+  await expect(toggle(page)).toHaveCSS(
+    "background-color",
+    rgb(palettes.padrao.escuro.foreground),
+  );
+});
+
 test("o select troca a paleta, nos dois modos", async ({ page }) => {
   await page.getByLabel("Paleta").selectOption("pastel");
   await bg(page).toHaveCSS(
