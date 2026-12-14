@@ -1,4 +1,4 @@
-import { applyColors, labels } from "./config.ts";
+import { labels } from "./config.ts";
 import { byId } from "./dom.ts";
 import "./estilo.css";
 import { mountDropZone } from "./leitura/caixa.ts";
@@ -9,8 +9,11 @@ import { headerSignature, loadMapping } from "./mapeamento/memoria.ts";
 import { suggestMapping } from "./mapeamento/sugerir.ts";
 import { showMapping } from "./mapeamento/tela.ts";
 import { hideDashboard, showDashboard } from "./painel/tela.ts";
+import { applyTheme, loadTheme, mountThemeControls } from "./tema.ts";
 
-applyColors(document.documentElement);
+const theme = loadTheme(matchMedia("(prefers-color-scheme: dark)").matches);
+applyTheme(theme);
+mountThemeControls(theme);
 // textContent, nunca innerHTML (regra de segurança 3).
 byId("title").textContent = labels.title;
 byId("subtitle").textContent = labels.subtitle;
@@ -26,6 +29,7 @@ function showResult(result: ReadResult, mapping: Mapping): void {
 
 // Formato já conhecido abre direto; formato novo pergunta (com a sugestão pronta).
 mountDropZone((result) => {
+  document.body.dataset.estado = "arquivo"; // esconde a apresentação inicial
   const saved = loadMapping(
     headerSignature(result.header),
     result.header.length,

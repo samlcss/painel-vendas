@@ -18,11 +18,7 @@ export function dataTable(
   table.append(el("caption", "sr-only", title));
   const head = el("tr", "");
   for (const header of headers) {
-    const th = el(
-      "th",
-      "border-b border-muted/30 py-1 pr-4 font-medium",
-      header,
-    );
+    const th = el("th", "border-b border-border py-1 pr-4 font-medium", header);
     th.scope = "col";
     head.append(th);
   }
@@ -47,7 +43,7 @@ export function dataTable(
       ...latest.slice(0, MAX_ROWS).map((cells) => {
         const tr = el("tr", "");
         for (const cell of cells)
-          tr.append(el("td", "border-b border-muted/10 py-1 pr-4", cell)); // textContent: pode vir do CSV
+          tr.append(el("td", "border-b border-border py-1 pr-4", cell)); // textContent: pode vir do CSV
         return tr;
       }),
     );

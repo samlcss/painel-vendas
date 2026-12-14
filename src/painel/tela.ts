@@ -16,6 +16,7 @@ import { dateRange } from "../leitura/periodo.ts";
 import { parseDateBR } from "../leitura/valores.ts";
 import type { Mapping } from "../mapeamento/campos.ts";
 import { normalizeName } from "../mapeamento/sugerir.ts";
+import { type Expansion, openExpanded } from "./ampliar.ts";
 import {
   barChart,
   type Chart,
@@ -29,6 +30,7 @@ import { loadCancelled, saveCancelled } from "./opcoes.ts";
 import { dataTable } from "./tabela.ts";
 
 // Limites só da tela (os totais e as somas nunca são cortados).
+const CHANNELS_SHOWN_LARGE = 30; // na janela "Ampliar" cabem mais nomes
 const CHANNELS_SHOWN = 10; // mais que isso fica ilegível, principalmente no celular
 const MAX_CHANNELS_OK = 50; // acima disso é provável que a coluna Canal esteja errada
 const MAX_SEGMENTS = 50;
@@ -46,14 +48,22 @@ export function hideDashboard(): void {
 const isoDay = (br: string) =>
   parseDateBR(br)?.toISOString().slice(0, 10) ?? "";
 
-function card(title: string): { box: HTMLElement; value: HTMLElement } {
-  const value = el("p", "mt-1 text-2xl font-semibold text-primary");
-  const box = el("div", "rounded-lg border border-muted/30 bg-surface p-4");
+// Rótulo e valor, nesta ordem (os testes e leitores de tela leem "Pedidos" e depois o número).
+function stat(
+  title: string,
+  valueClass: string,
+): { box: HTMLElement; value: HTMLElement } {
+  const value = el("p", valueClass);
+  const box = el("div", "");
   box.append(el("p", "text-sm text-muted", title), value);
   return { box, value };
 }
 
-function chartBox(title: string): {
+function chartBox(
+  title: string,
+  flat: boolean,
+  onExpand: () => void,
+): {
   box: HTMLElement;
   area: HTMLElement;
   caption: HTMLElement;
@@ -62,8 +72,23 @@ function chartBox(title: string): {
   const area = el("div", "mt-2 h-72 w-full");
   area.setAttribute("role", "img");
   area.setAttribute("aria-label", title);
-  const box = el("div", "rounded-lg border border-muted/30 bg-surface p-4");
-  box.append(el("h3", "font-semibold", title), caption, area);
+  const expand = el(
+    "button",
+    "shrink-0 rounded-lg border border-border px-2.5 py-1 text-sm font-medium text-primary",
+    "Ampliar",
+  );
+  expand.type = "button";
+  expand.setAttribute("aria-label", `Ampliar o gráfico: ${title}`);
+  expand.addEventListener("click", onExpand);
+  const head = el("div", "flex items-start justify-between gap-3");
+  head.append(el("h3", "text-lg font-semibold", title), expand);
+  const box = el(
+    "div",
+    flat
+      ? "min-w-0"
+      : "min-w-0 rounded-2xl border border-border bg-surface p-5",
+  );
+  box.append(head, caption, area);
   return { box, area, caption };
 }
 
@@ -76,15 +101,12 @@ export function showDashboard(
   hideDashboard();
 
   const root = byId("dashboard");
-  const title = el("h2", "text-lg font-semibold text-primary", "Painel");
+  const title = el("h2", "sr-only", "Painel"); // só para leitor de tela: o título visível é a faixa de números
   title.id = "dashboard-title";
   title.tabIndex = -1; // recebe o foco ao abrir o painel
 
   // --- Quais status contam como cancelado (só se o arquivo tem coluna de status) ---
-  const statusBox = el(
-    "fieldset",
-    "mt-4 rounded-lg border border-muted/30 p-3",
-  );
+  const statusBox = el("fieldset", "min-w-0");
   // "cancelado" e "Cancelado" são o mesmo status para o cálculo: um checkbox só, pelo nome normalizado.
   const allValues =
     mapping.status === null ? [] : distinctValues(result.rows, mapping.status);
@@ -100,11 +122,11 @@ export function showDashboard(
     ),
   );
   statusBox.append(
-    el("legend", "px-1 font-medium", "Quais status contam como cancelado?"),
+    el("legend", "mb-1 font-medium", "Quais status contam como cancelado?"),
     el("p", "text-sm text-muted", "Os marcados ficam fora de todas as somas."),
   );
   const checks = statusValues.map((value) => {
-    const input = el("input", "size-4");
+    const input = el("input", "size-4 accent-primary");
     input.type = "checkbox";
     input.checked = cancelled.has(normalizeName(value));
     const label = el("label", "flex items-center gap-2");
@@ -118,7 +140,7 @@ export function showDashboard(
     });
     return label;
   });
-  const checkList = el("div", "mt-2 flex flex-wrap gap-x-6 gap-y-1");
+  const checkList = el("div", "mt-2 flex flex-wrap gap-x-5 gap-y-1");
   checkList.append(...checks);
   statusBox.append(checkList);
   statusBox.hidden = statusValues.length === 0;
@@ -134,8 +156,9 @@ export function showDashboard(
 
   // --- Período (de/até) ---
   const range = dateRange(result.rows, mapping.date ?? 0);
-  const from = el("input", "ml-2 rounded border border-muted bg-surface p-1");
-  const to = el("input", "ml-2 rounded border border-muted bg-surface p-1");
+  const dateInput = "ml-2 rounded-lg border border-border bg-surface px-2 py-1";
+  const from = el("input", dateInput);
+  const to = el("input", dateInput);
   from.type = to.type = "date";
   if (range) {
     from.min = to.min = isoDay(range.from);
@@ -145,28 +168,50 @@ export function showDashboard(
   fromLabel.append(from);
   const toLabel = el("label", "", "até");
   toLabel.append(to);
-  const periodBox = el("fieldset", "mt-4 flex flex-wrap items-center gap-4");
+  const periodBox = el("fieldset", "flex flex-wrap items-center gap-4");
   periodBox.append(
-    el("legend", "mb-1 font-medium", "Período"),
+    el("legend", "mb-1 w-full font-medium", "Período"),
     fromLabel,
     toLabel,
   );
-  const periodError = el("p", "mt-2 text-danger");
+  const periodError = el("p", "w-full text-danger");
   periodError.id = "period-error";
   periodError.setAttribute("role", "alert");
   periodError.hidden = true;
 
-  // --- Cartões e gráficos ---
-  const revenue = card(labels.cards.revenue);
-  const orders = card(labels.cards.orders);
-  const ticket = card(labels.cards.averageTicket);
-  const cards = el("div", "mt-4 grid gap-4 sm:grid-cols-3");
-  cards.append(revenue.box, orders.box, ticket.box);
-  const note = el("p", "mt-3 text-sm text-muted");
+  // --- Faixa de números (o faturamento é o destaque da página) ---
+  const revenue = stat(
+    labels.cards.revenue,
+    "mt-1 break-words text-3xl font-semibold tracking-tight text-primary sm:text-4xl",
+  );
+  const revenuePeriod = el("p", "mt-1 text-sm text-muted");
+  revenue.box.append(revenuePeriod);
+  const orders = stat(labels.cards.orders, "mt-1 text-2xl font-semibold");
+  const ticket = stat(
+    labels.cards.averageTicket,
+    "mt-1 text-2xl font-semibold",
+  );
+  const smallStats = el("div", "mt-6 flex flex-wrap gap-x-8 gap-y-4");
+  smallStats.append(orders.box, ticket.box);
+  const note = el("p", "mt-6 text-sm text-muted");
+  const headline = el("div", "min-w-0");
+  headline.append(revenue.box, smallStats, note);
 
-  const dayBox = chartBox(labels.charts.byDay);
-  const channelBox = chartBox(labels.charts.byChannel);
-  const monthBox = chartBox(labels.charts.byMonth);
+  // Dados da janela "Ampliar" de cada gráfico, refeitos a cada render.
+  const expansions: Partial<Record<"day" | "channel" | "month", Expansion>> =
+    {};
+  const expander = (key: "day" | "channel" | "month") => () => {
+    const data = expansions[key];
+    if (data) openExpanded(data);
+  };
+
+  const dayBox = chartBox(labels.charts.byDay, true, expander("day"));
+  const channelBox = chartBox(
+    labels.charts.byChannel,
+    false,
+    expander("channel"),
+  );
+  const monthBox = chartBox(labels.charts.byMonth, false, expander("month"));
   const dayTable = dataTable(labels.charts.byDay, [
     "Dia",
     "Faturamento",
@@ -182,8 +227,19 @@ export function showDashboard(
   dayBox.box.append(dayTable.box);
   channelBox.box.append(channelTable.box);
   monthBox.box.append(monthTable.box);
-  const chartsRow = el("div", "mt-4 grid gap-4 lg:grid-cols-2");
-  chartsRow.append(dayBox.box, channelBox.box, monthBox.box);
+
+  const hero = el(
+    "div",
+    "grid gap-8 rounded-2xl border border-border bg-surface p-6 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]",
+  );
+  hero.append(headline, dayBox.box);
+
+  // Filtros: uma faixa só, com o fundo suave do tema (sem caixa dentro de caixa).
+  const filters = el(
+    "div",
+    "mt-6 flex flex-wrap gap-x-10 gap-y-4 rounded-2xl bg-tint p-5",
+  );
+  filters.append(periodBox, statusBox, periodError);
 
   // --- Metas (digitadas; ficam no navegador) e meta x realizado ---
   const allSegments = segmentsOf(prepared.sales);
@@ -202,19 +258,16 @@ export function showDashboard(
   );
   const progressBox = el(
     "div",
-    "mt-4 rounded-lg border border-muted/30 bg-surface p-4",
+    "rounded-2xl border border-border bg-surface p-5",
   );
-  root.replaceChildren(
-    title,
-    statusBox,
-    periodBox,
-    periodError,
-    cards,
-    note,
-    goalsForm.box,
-    progressBox,
-    chartsRow,
-  );
+  const left = el("div", "grid min-w-0 content-start gap-6");
+  left.append(progressBox, goalsForm.box);
+  const right = el("div", "grid min-w-0 content-start gap-6");
+  right.append(channelBox.box, monthBox.box);
+  const lower = el("div", "mt-6 grid gap-6 lg:grid-cols-2");
+  lower.append(left, right);
+
+  root.replaceChildren(title, hero, filters, lower);
   root.hidden = false; // antes de criar os gráficos: eles medem o tamanho da caixa
   const dayChart = lineChart(dayBox.area);
   const channelChart = barChart(channelBox.area);
@@ -241,11 +294,17 @@ export function showDashboard(
     const sales = filterByPeriod(prepared.sales, from.value, to.value);
     const sum = totals(sales);
     revenue.value.textContent = money(sum.total);
+
     orders.value.textContent = sum.orders.toLocaleString("pt-BR");
     ticket.value.textContent = money(sum.averageTicket);
 
     const totalGoal = goalsForm.goals()[""];
     const days = byDay(sales);
+    const dayText = (iso: string) => iso.split("-").reverse().join("/");
+    revenuePeriod.textContent =
+      days.length === 0
+        ? "sem vendas no período"
+        : `${dayText(days[0].day)} a ${dayText(days[days.length - 1].day)}`;
     dayChart.setData(
       days.map((d) => d.day),
       days.map((d) => d.total),
@@ -289,22 +348,57 @@ export function showDashboard(
           }`;
     // Texto para leitor de tela; os números completos estão nas tabelas abaixo de cada gráfico.
     const num = (n: number) => n.toLocaleString("pt-BR");
-    dayTable.update(
-      days.map((d) => [
-        d.day.split("-").reverse().join("/"),
-        money(d.total),
-        num(d.orders),
-      ]),
-    );
-    channelTable.update(
-      channels.map((c) => [
-        c.channel,
-        money(c.total),
-        num(c.orders),
-        `${(c.share * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`,
-      ]),
-    );
-    monthTable.update(months.map((m) => [monthLabel(m.month), money(m.total)]));
+    const dayRows = days.map((d) => [
+      dayText(d.day),
+      money(d.total),
+      num(d.orders),
+    ]);
+    const channelRows = channels.map((c) => [
+      c.channel,
+      money(c.total),
+      num(c.orders),
+      `${(c.share * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`,
+    ]);
+    const monthRows = months.map((m) => [monthLabel(m.month), money(m.total)]);
+    dayTable.update(dayRows);
+    channelTable.update(channelRows);
+    monthTable.update(monthRows);
+
+    // "Ampliar": o gráfico maior mostra até 30 canais (o pequeno mostra 10).
+    const bigChannels = limitChannels(channels, CHANNELS_SHOWN_LARGE);
+    expansions.day = {
+      title: labels.charts.byDay,
+      kind: "line",
+      categories: days.map((d) => d.day),
+      values: days.map((d) => d.total),
+      goal: totalGoal?.daily ?? null,
+      caption: dayBox.caption.textContent ?? "",
+      headers: ["Dia", "Faturamento", "Pedidos"],
+      rows: dayRows,
+    };
+    expansions.channel = {
+      title: labels.charts.byChannel,
+      kind: "bar",
+      categories: bigChannels.items.map((c) => c.channel),
+      values: bigChannels.items.map((c) => c.total),
+      goal: null,
+      caption:
+        bigChannels.hidden === 0
+          ? ""
+          : `Mostrando os ${CHANNELS_SHOWN_LARGE} maiores de ${channels.length.toLocaleString("pt-BR")} canais; o resto está em Outros.`,
+      headers: ["Canal", "Faturamento", "Pedidos", "Fatia"],
+      rows: channelRows,
+    };
+    expansions.month = {
+      title: labels.charts.byMonth,
+      kind: "month",
+      categories: months.map((m) => m.month),
+      values: months.map((m) => m.total),
+      goal: totalGoal?.monthly ?? null,
+      caption: monthBox.caption.textContent ?? "",
+      headers: ["Mês", "Faturamento"],
+      rows: monthRows,
+    };
     const bestDay = days.reduce((a, b) => (b.total > a.total ? b : a), days[0]);
     dayBox.area.setAttribute(
       "aria-label",

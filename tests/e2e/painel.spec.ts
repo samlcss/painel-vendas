@@ -279,9 +279,15 @@ test("dentro do painel dá para usar só o teclado (checkbox, datas, metas)", as
 }) => {
   await drop(page, SMALL);
   await confirmMapping(page);
-  // O foco abre no título do painel; o primeiro Tab cai no primeiro checkbox de status.
-  await page.keyboard.press("Tab");
-  await expect(page.getByLabel("cancelado", { exact: true })).toBeFocused();
+  // O foco abre no título do painel; Tab passa pelo "Ampliar" do gráfico e chega ao primeiro checkbox.
+  const cancelled = page.getByLabel("cancelado", { exact: true });
+  for (
+    let i = 0;
+    i < 20 && !(await cancelled.evaluate((n) => n === document.activeElement));
+    i++
+  )
+    await page.keyboard.press("Tab");
+  await expect(cancelled).toBeFocused();
   await page.keyboard.press("Space"); // desmarca: o cancelado volta às somas
   await expect(card(page, "Faturamento")).toHaveText(/^R\$\s1\.400,00$/);
   // O foco tem contorno visível.

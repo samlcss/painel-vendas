@@ -22,5 +22,7 @@ const csp: Plugin = {
 export default defineConfig({
   base: "./", // caminhos relativos: funciona no Pages (/painel-vendas/) e local
   plugins: [tailwindcss(), csp],
+  // Fontes ficam como arquivos do site. Embutidas como data: a CSP (default-src 'self') as bloquearia.
+  build: { assetsInlineLimit: 0 },
   test: { include: ["tests/**/*.test.ts"] },
 });

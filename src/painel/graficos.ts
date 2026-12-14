@@ -4,6 +4,7 @@ import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { colors } from "../config.ts";
 import { el } from "../dom.ts";
+import { THEME_EVENT } from "../tema.ts";
 
 // Só o que o painel usa (o ECharts inteiro pesa muito mais).
 echarts.use([
@@ -27,6 +28,40 @@ export interface Chart {
   dispose(): void;
 }
 
+const FONT = '"IBM Plex Sans Variable", system-ui, sans-serif';
+
+// Tudo que muda com o tema. Roda ao criar o gráfico e de novo quando a pessoa troca paleta ou modo.
+function themeOption(kind: "line" | "bar") {
+  const line = { type: "solid", color: colors.border };
+  return {
+    textStyle: { color: colors.foreground, fontFamily: FONT },
+    tooltip: {
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      textStyle: { color: colors.foreground, fontFamily: FONT },
+    },
+    xAxis: {
+      axisLine: { lineStyle: line },
+      axisTick: { lineStyle: line },
+      axisLabel: { color: colors.muted },
+    },
+    yAxis: {
+      splitLine: { lineStyle: line },
+      axisLabel: { color: colors.muted },
+    },
+    series: [
+      kind === "bar"
+        ? { itemStyle: { color: colors.accent, borderRadius: [4, 4, 0, 0] } }
+        : {
+            itemStyle: { color: colors.accent },
+            lineStyle: { color: colors.accent, width: 2.5 },
+            areaStyle: { color: colors.accent, opacity: 0.12 },
+          },
+      { itemStyle: { color: colors.goal }, lineStyle: { color: colors.goal } },
+    ],
+  };
+}
+
 function create(
   container: HTMLElement,
   kind: "line" | "bar",
@@ -37,7 +72,6 @@ function create(
   resize.observe(container);
   chart.setOption({
     animation: false,
-    textStyle: { color: colors.foreground },
     grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
     tooltip: {
       trigger: "axis",
@@ -48,18 +82,14 @@ function create(
       axisLabel:
         kind === "bar"
           ? // Nomes longos de canal quebram em duas linhas (a largura é refeita em setData).
-            { color: colors.muted, width: 90, overflow: "break" }
-          : { color: colors.muted },
+            { width: 90, overflow: "break" }
+          : {},
     },
-    yAxis: {
-      type: "value",
-      axisLabel: { color: colors.muted, formatter: axisMoney },
-    },
+    yAxis: { type: "value", axisLabel: { formatter: axisMoney } },
     series: [
-      { type: kind, color: colors.primary, symbol: "none" },
+      { type: kind, symbol: "none" },
       {
         type: "line",
-        color: colors.foreground,
         symbol: "none",
         lineStyle: { type: "dashed", width: 2 },
         silent: true,
@@ -67,6 +97,11 @@ function create(
       },
     ],
   });
+  const restyle = () => chart.setOption(themeOption(kind));
+  restyle();
+  document.addEventListener(THEME_EVENT, restyle);
+  // O gráfico é desenhado num canvas: quando a fonte termina de carregar, desenha de novo com ela.
+  document.fonts.ready.then(() => !chart.isDisposed() && restyle());
   return {
     setData(categories, values, goal = null) {
       chart.setOption({
@@ -112,6 +147,7 @@ function create(
       });
     },
     dispose() {
+      document.removeEventListener(THEME_EVENT, restyle);
       resize.disconnect();
       chart.dispose();
     },
