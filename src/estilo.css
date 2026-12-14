@@ -55,3 +55,28 @@ progress::-webkit-progress-value {
 progress::-moz-progress-bar {
   background: var(--color-accent);
 }
+
+/* Impressão / "Salvar em PDF": só o painel, sem controles. Fora de @layer: vale mais que os utilitários. */
+@media print {
+  #theme-controls,
+  #drop-zone,
+  #intro,
+  #status,
+  #mapping,
+  #summary,
+  .no-print,
+  details,
+  dialog {
+    display: none;
+  }
+  body {
+    background: white;
+  }
+  #dashboard {
+    break-inside: auto;
+  }
+  #dashboard > div > div,
+  #dashboard fieldset {
+    break-inside: avoid;
+  }
+}

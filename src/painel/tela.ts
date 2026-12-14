@@ -9,7 +9,7 @@ import {
   prepareSales,
   totals,
 } from "../calculos/vendas.ts";
-import { labels } from "../config.ts";
+import { colors, labels } from "../config.ts";
 import { byId, el } from "../dom.ts";
 import type { ReadResult } from "../leitura/ler.ts";
 import { dateRange } from "../leitura/periodo.ts";
@@ -17,6 +17,7 @@ import { parseDateBR } from "../leitura/valores.ts";
 import type { Mapping } from "../mapeamento/campos.ts";
 import { normalizeName } from "../mapeamento/sugerir.ts";
 import { type Expansion, openExpanded } from "./ampliar.ts";
+import { composeImage, downloadPng } from "./exportar.ts";
 import {
   barChart,
   type Chart,
@@ -74,7 +75,7 @@ function chartBox(
   area.setAttribute("aria-label", title);
   const expand = el(
     "button",
-    "shrink-0 rounded-lg border border-border px-2.5 py-1 text-sm font-medium text-primary",
+    "no-print shrink-0 rounded-lg border border-border px-2.5 py-1 text-sm font-medium text-primary",
     "Ampliar",
   );
   expand.type = "button";
@@ -237,7 +238,7 @@ export function showDashboard(
   // Filtros: uma faixa só, com o fundo suave do tema (sem caixa dentro de caixa).
   const filters = el(
     "div",
-    "mt-6 flex flex-wrap gap-x-10 gap-y-4 rounded-2xl bg-tint p-5",
+    "no-print mt-6 flex flex-wrap gap-x-10 gap-y-4 rounded-2xl bg-tint p-5",
   );
   filters.append(periodBox, statusBox, periodError);
 
@@ -261,13 +262,59 @@ export function showDashboard(
     "rounded-2xl border border-border bg-surface p-5",
   );
   const left = el("div", "grid min-w-0 content-start gap-6");
+  goalsForm.box.classList.add("no-print"); // campos de digitar não servem no papel
   left.append(progressBox, goalsForm.box);
   const right = el("div", "grid min-w-0 content-start gap-6");
   right.append(channelBox.box, monthBox.box);
   const lower = el("div", "mt-6 grid gap-6 lg:grid-cols-2");
   lower.append(left, right);
 
-  root.replaceChildren(title, hero, filters, lower);
+  // --- Exportar: imagem (PNG) e PDF (pela impressão do navegador) ---
+  const exportBar = el("div", "no-print mt-6 flex flex-wrap gap-3");
+  const buttonClass =
+    "rounded-xl border border-primary px-3 py-1.5 text-primary";
+  const pngButton = el("button", buttonClass, "Baixar imagem (PNG)");
+  pngButton.type = "button";
+  pngButton.addEventListener("click", () => {
+    const canvas = composeImage(
+      {
+        title: labels.title,
+        period: revenuePeriod.textContent ?? "",
+        stats: [
+          {
+            label: labels.cards.revenue,
+            value: revenue.value.textContent ?? "",
+            big: true,
+          },
+          {
+            label: labels.cards.orders,
+            value: orders.value.textContent ?? "",
+          },
+          {
+            label: labels.cards.averageTicket,
+            value: ticket.value.textContent ?? "",
+          },
+        ],
+        charts: [
+          { title: labels.charts.byDay, area: dayBox.area },
+          { title: labels.charts.byChannel, area: channelBox.area },
+          { title: labels.charts.byMonth, area: monthBox.area },
+        ].flatMap(({ title, area }) => {
+          const canvas = area.querySelector("canvas");
+          return canvas ? [{ title, canvas }] : [];
+        }),
+      },
+      colors,
+    );
+    downloadPng(canvas, "painel-vendas.png");
+  });
+  const pdfButton = el("button", buttonClass, "Salvar em PDF");
+  pdfButton.type = "button";
+  pdfButton.title = 'Abre a impressão do navegador: escolha "Salvar como PDF".';
+  pdfButton.addEventListener("click", () => window.print());
+  exportBar.append(pngButton, pdfButton);
+
+  root.replaceChildren(title, hero, filters, lower, exportBar);
   root.hidden = false; // antes de criar os gráficos: eles medem o tamanho da caixa
   const dayChart = lineChart(dayBox.area);
   const channelChart = barChart(channelBox.area);

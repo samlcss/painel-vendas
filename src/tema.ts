@@ -124,6 +124,12 @@ export function mountThemeControls(initial: Theme): void {
     saveTheme(theme);
     refreshToggle();
   };
+  // Na impressão (PDF) o painel sai sempre no modo claro: economiza tinta e lê melhor no papel.
+  window.addEventListener("beforeprint", () => {
+    if (theme.mode === "escuro")
+      applyTheme({ palette: theme.palette, mode: "claro" });
+  });
+  window.addEventListener("afterprint", () => applyTheme(theme));
   toggle.addEventListener("click", () => {
     theme.mode = theme.mode === "escuro" ? "claro" : "escuro";
     change();
