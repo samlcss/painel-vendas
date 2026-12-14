@@ -38,6 +38,51 @@ test("Baixar imagem: gera um PNG grande, com os três gráficos desenhados", asy
   expect(bytes.length).toBeGreaterThan(20_000); // não é uma imagem vazia
 });
 
+test("a imagem desenha os textos do painel e copia os três gráficos", async ({
+  page,
+}) => {
+  await openPanel(page);
+  // Espia o canvas da imagem exportada (o único com 2400 px de largura): textos e gráficos desenhados.
+  await page.evaluate(() => {
+    const log = { texts: [] as string[], images: 0 };
+    (window as unknown as { exportLog: typeof log }).exportLog = log;
+    const proto = CanvasRenderingContext2D.prototype;
+    const fillText = proto.fillText;
+    const drawImage = proto.drawImage;
+    proto.fillText = function (this: CanvasRenderingContext2D, ...args) {
+      if (this.canvas.width === 2400) log.texts.push(String(args[0]));
+      return fillText.apply(this, args);
+    } as typeof proto.fillText;
+    proto.drawImage = function (this: CanvasRenderingContext2D, ...args) {
+      if (this.canvas.width === 2400) log.images++;
+      return drawImage.apply(this, args as never);
+    } as typeof proto.drawImage;
+  });
+  await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Baixar imagem (PNG)" }).click(),
+  ]);
+  const log = await page.evaluate(
+    () =>
+      (window as unknown as { exportLog: { texts: string[]; images: number } })
+        .exportLog,
+  );
+  expect(log.images).toBe(3);
+  expect(log.texts).toEqual([
+    "Painel de vendas",
+    "05/12/2026 a 06/12/2026",
+    "Faturamento",
+    expect.stringMatching(/^R\$\s350,00$/),
+    "Pedidos",
+    "2",
+    "Ticket médio",
+    expect.stringMatching(/^R\$\s175,00$/),
+    "Faturamento por dia",
+    "Faturamento por canal",
+    "Faturamento por mês",
+  ]);
+});
+
 test("a imagem usa as cores do tema escolhido", async ({ page, browser }) => {
   await openPanel(page);
   await page.getByRole("button", { name: "Modo noturno" }).click();
