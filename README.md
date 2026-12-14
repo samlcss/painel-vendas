@@ -3,7 +3,7 @@
 Solte o CSV de vendas de uma loja e veja um painel com gráficos.
 Tudo roda no navegador: **os dados nunca saem do seu computador**.
 
-> Em construção. Etapa atual: **4 — Painel** (ver `CLAUDE.md`, seção 8).
+> Em construção. Etapa atual: **5 — Metas** (ver `CLAUDE.md`, seção 8).
 
 ## Como rodar
 
@@ -84,6 +84,16 @@ Depois do mapeamento, o site mostra o painel (`src/painel/`):
 - Abaixo da lista, uma linha diz quantas linhas entraram nas somas, quantas canceladas ficaram de fora (e o valor delas) e quantas não tinham data ou valor legível.
 - Nomes dos cartões e gráficos e as cores ficam em `src/config.ts` (azul e cinza sóbrio).
 - O ECharts é importado só nas partes usadas (linha, barras, eixos, tooltip, canvas). Locações ainda não aparecem no painel (as funções existem em `src/calculos/`).
+
+### Metas
+
+Abaixo dos cartões, a caixa **Metas** tem campos para digitar a **meta diária** e a **meta mensal**: uma linha para a loja toda e, se o arquivo tem coluna de Segmento, uma linha por segmento (`B2C` e `b2c` contam como o mesmo).
+
+- Digite em reais (`1.500,00` ou `1500`). Em branco = sem meta. Texto ou valor negativo é recusado com aviso, e a meta anterior é mantida.
+- As metas ficam no `localStorage`, pelo formato do arquivo (a mesma "assinatura" das colunas). Recarregar a página não apaga.
+- **Meta x realizado:** para o dia e o mês mais recentes com venda (dentro do período escolhido), mostra quanto foi vendido, a meta, a porcentagem, quanto falta (ou "meta batida") e uma barra.
+- Os gráficos por dia e por mês mostram a meta como linha tracejada. O gráfico "Faturamento por mês" é novo.
+- Os cálculos estão em `src/calculos/metas.ts` (funções puras, com testes) e a tela em `src/painel/metas-tela.ts`.
 
 ## Tecnologias
 

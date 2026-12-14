@@ -14,6 +14,7 @@ export interface SaleLine {
   day: string; // aaaa-mm-dd
   cents: number;
   channel: string;
+  segment: string; // "" quando o arquivo não tem coluna de segmento (ou a célula está vazia)
   order: string | null; // null: sem coluna de pedido, cada linha é um pedido
   rental: boolean;
 }
@@ -40,7 +41,7 @@ export function prepareSales(
     new Set(list.map(normalizeName).filter(Boolean));
   const cancelledSet = toSet(options.cancelledStatuses);
   const rentalSet = toSet(options.rentalTypes);
-  const { date, value, channel, order, type, status } = mapping;
+  const { date, value, channel, order, type, status, segment } = mapping;
   const result: Prepared = {
     sales: [],
     cancelled: { lines: 0, value: 0 },
@@ -65,6 +66,7 @@ export function prepareSales(
       day: day.toISOString().slice(0, 10),
       cents,
       channel: cell(row, channel).trim() || NO_CHANNEL,
+      segment: cell(row, segment).trim(),
       order: order === null ? null : cell(row, order).trim() || null,
       rental: rentalSet.has(normalizeName(cell(row, type))),
     });

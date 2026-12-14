@@ -63,7 +63,7 @@ test("mostra cartões e gráficos, com o cancelado já marcado e fora das somas"
   await expect(card(page, "Ticket médio")).toHaveText(/^R\$\s200,00$/);
   await expect(page.getByLabel("cancelado", { exact: true })).toBeChecked();
   await expect(page.getByLabel("faturado", { exact: true })).not.toBeChecked();
-  await expect(page.locator("#dashboard canvas")).toHaveCount(2);
+  await expect(page.locator("#dashboard canvas")).toHaveCount(3);
 
   // Passar o mouse no gráfico abre o tooltip, com o valor, sem violar a CSP (o afterEach confere).
   const area = page.locator('[aria-label^="Faturamento por dia"]');
