@@ -170,6 +170,7 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 | 5 | **Metas**: tela de metas e gráficos de meta x realizado. | Meta digitada continua lá depois de recarregar a página. |
 | 6 | **Acabamento**: celular, acessibilidade (teclado, contraste), mensagens de erro revisadas. | Usuário aprova usando no computador e no celular. |
 | 7 | **Visual**: tela inicial, painel reorganizado, modo noturno, seletor de paletas (azul e cinza, pastel), fonte IBM Plex Sans empacotada, botão Ampliar nos gráficos. | Usuário aprova o visual nas 4 combinações de tema, no computador e no celular. |
+| 8 | **Exportar o painel**: imagem (PNG) e PDF (pela impressão do navegador), sem biblioteca nova e sem rede. | Usuário baixa a imagem e salva o PDF e aprova o resultado. |
 
 > **Nota sobre o Pages:** o repositório começa **privado**. No plano grátis do GitHub, o Pages só funciona em repositório público. Enquanto for privado, o usuário testa localmente (`npm run dev`). Quando o usuário tornar o repositório público, o deploy passa a valer.
 

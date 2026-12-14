@@ -67,7 +67,10 @@ function create(
   kind: "line" | "bar",
   categoryName: (category: string) => string,
 ): Chart {
-  const chart = echarts.init(container);
+  // Pelo menos o dobro de pixels: a imagem exportada (PNG) copia este desenho e sai nítida.
+  const chart = echarts.init(container, undefined, {
+    devicePixelRatio: Math.max(2, window.devicePixelRatio),
+  });
   const resize = new ResizeObserver(() => chart.resize());
   resize.observe(container);
   chart.setOption({

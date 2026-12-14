@@ -1,0 +1,116 @@
+import type { Palette } from "../config.ts";
+
+export interface ExportData {
+  title: string;
+  period: string;
+  stats: { label: string; value: string; big?: boolean }[];
+  charts: { title: string; canvas: HTMLCanvasElement }[];
+}
+
+const WIDTH = 1200; // largura em pixels de tela; o arquivo sai com o dobro (nítido)
+const SCALE = 2;
+const PAD = 40;
+const FONT = '"IBM Plex Sans Variable", system-ui, sans-serif';
+
+// Monta a imagem do painel num <canvas>: textos escritos com fillText (nunca HTML)
+// e os gráficos copiados dos <canvas> do ECharts. Não depende de rede nem de imagens externas.
+export function composeImage(
+  data: ExportData,
+  colors: Palette,
+): HTMLCanvasElement {
+  const inner = WIDTH - PAD * 2;
+  // O primeiro gráfico ocupa a largura toda; os outros dividem uma fila (sem esticar demais).
+  const GAP = 24;
+  const [first, ...rest] = data.charts;
+  const colWidth =
+    rest.length === 0 ? 0 : (inner - GAP * (rest.length - 1)) / rest.length;
+  const scaledHeight = (c: HTMLCanvasElement, width: number) =>
+    c.width === 0 ? 0 : Math.round((c.height / c.width) * width);
+  const firstHeight = first ? scaledHeight(first.canvas, inner) : 0;
+  const restHeight = Math.max(
+    0,
+    ...rest.map((c) => scaledHeight(c.canvas, colWidth)),
+  );
+  const statsHeight = 150;
+  const height =
+    PAD +
+    70 + // título e período
+    statsHeight +
+    (first ? 44 + firstHeight + 24 : 0) +
+    (rest.length > 0 ? 44 + restHeight + 24 : 0) +
+    PAD / 2;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH * SCALE;
+  canvas.height = height * SCALE;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("O navegador não deixou desenhar a imagem.");
+  ctx.scale(SCALE, SCALE);
+  ctx.textBaseline = "top";
+
+  ctx.fillStyle = colors.background;
+  ctx.fillRect(0, 0, WIDTH, height);
+
+  let y = PAD;
+  ctx.fillStyle = colors.primary;
+  ctx.font = `600 26px ${FONT}`;
+  ctx.fillText(data.title, PAD, y);
+  ctx.fillStyle = colors.muted;
+  ctx.font = `400 16px ${FONT}`;
+  ctx.fillText(data.period, PAD, y + 38);
+  y += 70;
+
+  // Números: o faturamento grande, os outros ao lado.
+  let x = PAD;
+  for (const stat of data.stats) {
+    ctx.fillStyle = colors.muted;
+    ctx.font = `400 15px ${FONT}`;
+    ctx.fillText(stat.label, x, y);
+    ctx.fillStyle = stat.big ? colors.primary : colors.foreground;
+    ctx.font = `600 ${stat.big ? 44 : 28}px ${FONT}`;
+    ctx.fillText(stat.value, x, y + 26);
+    x += Math.max(ctx.measureText(stat.value).width, 140) + 56;
+  }
+  y += statsHeight;
+
+  const drawChart = (
+    chart: ExportData["charts"][number],
+    x: number,
+    width: number,
+    chartHeight: number,
+  ) => {
+    ctx.fillStyle = colors.foreground;
+    ctx.font = `600 20px ${FONT}`;
+    ctx.fillText(chart.title, x, y);
+    ctx.fillStyle = colors.surface;
+    ctx.fillRect(x, y + 44, width, chartHeight);
+    ctx.drawImage(
+      chart.canvas,
+      x,
+      y + 44,
+      width,
+      scaledHeight(chart.canvas, width),
+    );
+  };
+  if (first) {
+    drawChart(first, PAD, inner, firstHeight);
+    y += 44 + firstHeight + 24;
+  }
+  rest.forEach((chart, i) => {
+    drawChart(chart, PAD + i * (colWidth + GAP), colWidth, restHeight);
+  });
+  return canvas;
+}
+
+// Baixa o canvas como PNG. O link usa um blob: do próprio navegador (nada vai para a rede).
+export function downloadPng(canvas: HTMLCanvasElement, name: string): void {
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    URL.revokeObjectURL(url);
+  }, "image/png");
+}

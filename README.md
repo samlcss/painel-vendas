@@ -113,6 +113,12 @@ Abaixo dos cartões, a caixa **Metas** tem campos para digitar a **meta diária*
 - **Fonte:** IBM Plex Sans, empacotada do npm (`@fontsource-variable/ibm-plex-sans`, licença OFL). Nada vem de CDN.
 - **Ampliar:** cada gráfico tem um botão "Ampliar" que abre uma janela grande com o gráfico e a tabela completa. Fecha com Esc ou "Fechar", e o foco volta ao botão.
 
+### Exportar o painel (etapa 8)
+
+- **Baixar imagem (PNG):** gera uma imagem com título, período, faturamento, pedidos, ticket médio e os três gráficos, nas cores do tema escolhido. Tudo é desenhado no próprio navegador e baixado direto: nada vai para a rede.
+- **Salvar em PDF:** abre a impressão do navegador; escolha "Salvar como PDF". Na impressão o painel sai sempre no modo claro, sem botões, filtros, metas e caixa de soltar.
+- Os gráficos agora são desenhados com pelo menos o dobro de pixels, para a imagem sair nítida.
+
 ## Tecnologias
 
 TypeScript + Vite, Tailwind CSS, Papa Parse, Apache ECharts, Biome, Vitest, Playwright (com axe para acessibilidade).
