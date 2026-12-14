@@ -18,6 +18,7 @@
     "amostras": "node tools/gerar_amostras.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.10",
     "@faker-js/faker": "10.6.0",
     "@playwright/test": "1.66.0",

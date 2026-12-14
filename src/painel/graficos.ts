@@ -47,7 +47,7 @@ function create(
       type: "category",
       axisLabel:
         kind === "bar"
-          ? // Nomes longos de canal quebram em duas linhas.
+          ? // Nomes longos de canal quebram em duas linhas (a largura é refeita em setData).
             { color: colors.muted, width: 90, overflow: "break" }
           : { color: colors.muted },
     },
@@ -92,6 +92,16 @@ function create(
           ...(kind === "bar" && {
             axisLabel: {
               interval: categories.length <= MAX_ALL_LABELS ? 0 : "auto",
+              // Em tela estreita cada nome ganha só a sua fatia do eixo; senão ficam colados.
+              width: Math.max(
+                40,
+                Math.min(
+                  90,
+                  Math.floor(
+                    container.clientWidth / Math.max(categories.length, 1),
+                  ) - 8,
+                ),
+              ),
             },
           }),
         },

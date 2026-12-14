@@ -211,3 +211,82 @@ test("grande.csv: o painel aparece em menos de 3 s", async ({ page }) => {
   await expect(card(page, "Pedidos")).not.toHaveText("", { timeout: 15_000 });
   expect(Date.now() - started).toBeLessThan(3000);
 });
+
+test.describe("tabelas de dados (alternativa em texto dos gráficos)", () => {
+  test("abre só com o teclado e traz os mesmos números", async ({ page }) => {
+    await drop(page, SMALL);
+    await confirmMapping(page);
+    const summary = page.getByText("Ver os dados do gráfico", {
+      exact: false,
+    });
+    await expect(summary).toHaveCount(3);
+
+    // Teclado: foco no resumo da tabela do gráfico por dia e Enter.
+    await summary.first().focus();
+    await page.keyboard.press("Enter");
+    const table = page.getByRole("table", { name: "Faturamento por dia" });
+    await expect(table).toBeVisible();
+    await expect(table.getByRole("row")).toHaveCount(3); // cabeçalho + 05/12 e 06/12 (07/12 é cancelado)
+    await expect(
+      table.getByRole("row", { name: /05\/12\/2026/ }),
+    ).toContainText(/R\$\s150,00/);
+    await expect(
+      table.getByRole("row", { name: /06\/12\/2026/ }),
+    ).toContainText(/R\$\s250,00/);
+  });
+
+  test("acompanha o filtro de período e os cancelados", async ({ page }) => {
+    await drop(page, SMALL);
+    await confirmMapping(page);
+    await page.getByText("Ver os dados do gráfico").first().click();
+    const table = page.getByRole("table", { name: "Faturamento por dia" });
+    await page.locator("#dashboard").getByLabel("De").fill("2026-12-06");
+    await expect(table.getByRole("row")).toHaveCount(2);
+    await page.getByLabel("cancelado", { exact: true }).uncheck();
+    await expect(table.getByRole("row")).toHaveCount(3); // 06/12 e 07/12
+  });
+
+  test("canal com HTML aparece como texto na tabela", async ({ page }) => {
+    await drop(page, "data;canal;valor\r\n05/12/2026;<b>x</b>;10,00\r\n");
+    await confirmMapping(page);
+    await page.getByText("Ver os dados do gráfico").nth(1).click();
+    const table = page.getByRole("table", { name: "Faturamento por canal" });
+    await expect(table).toContainText("<b>x</b>");
+    await expect(page.locator("#dashboard b")).toHaveCount(0);
+  });
+});
+
+test("no celular não aparece barra de rolagem horizontal", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  const overflow = () =>
+    page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+  await drop(page, SMALL);
+  await expect(
+    page.getByRole("heading", { name: "Quais colunas são quais?" }),
+  ).toBeVisible();
+  expect(await overflow()).toBe(false);
+  await confirmMapping(page);
+  await expect(card(page, "Faturamento")).toBeVisible();
+  expect(await overflow()).toBe(false);
+});
+
+test("dentro do painel dá para usar só o teclado (checkbox, datas, metas)", async ({
+  page,
+}) => {
+  await drop(page, SMALL);
+  await confirmMapping(page);
+  // O foco abre no título do painel; o primeiro Tab cai no primeiro checkbox de status.
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("cancelado", { exact: true })).toBeFocused();
+  await page.keyboard.press("Space"); // desmarca: o cancelado volta às somas
+  await expect(card(page, "Faturamento")).toHaveText(/^R\$\s1\.400,00$/);
+  // O foco tem contorno visível.
+  const outline = await page
+    .getByLabel("cancelado", { exact: true })
+    .evaluate((node) => getComputedStyle(node).outlineStyle);
+  expect(outline).not.toBe("none");
+});

@@ -38,7 +38,7 @@ export function renderSummary(
       "Período",
       period
         ? `${period.from} a ${period.to}`
-        : "não encontrei datas na coluna escolhida",
+        : 'não encontrei datas na coluna escolhida (use "Refazer o mapeamento")',
     ],
     ["Colunas", result.header.join(", ")],
     ["Separador", DELIMITER_NAMES[result.delimiter] ?? result.delimiter],

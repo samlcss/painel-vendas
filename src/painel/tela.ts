@@ -21,9 +21,11 @@ import {
   lineChart,
   money,
   monthChart,
+  monthLabel,
 } from "./graficos.ts";
 import { createGoalsForm, renderProgress } from "./metas-tela.ts";
 import { loadCancelled, saveCancelled } from "./opcoes.ts";
+import { dataTable } from "./tabela.ts";
 
 let charts: Chart[] = [];
 
@@ -158,6 +160,21 @@ export function showDashboard(
   const dayBox = chartBox(labels.charts.byDay);
   const channelBox = chartBox(labels.charts.byChannel);
   const monthBox = chartBox(labels.charts.byMonth);
+  const dayTable = dataTable(labels.charts.byDay, [
+    "Dia",
+    "Faturamento",
+    "Pedidos",
+  ]);
+  const channelTable = dataTable(labels.charts.byChannel, [
+    "Canal",
+    "Faturamento",
+    "Pedidos",
+    "Fatia",
+  ]);
+  const monthTable = dataTable(labels.charts.byMonth, ["Mês", "Faturamento"]);
+  dayBox.box.append(dayTable.box);
+  channelBox.box.append(channelTable.box);
+  monthBox.box.append(monthTable.box);
   const chartsRow = el("div", "mt-4 grid gap-4 lg:grid-cols-2");
   chartsRow.append(dayBox.box, channelBox.box, monthBox.box);
 
@@ -242,7 +259,24 @@ export function showDashboard(
       channels.map((c) => c.channel),
       channels.map((c) => c.total),
     );
-    // Texto para leitor de tela (a tabela completa fica para a etapa 6).
+    // Texto para leitor de tela; os números completos estão nas tabelas abaixo de cada gráfico.
+    const num = (n: number) => n.toLocaleString("pt-BR");
+    dayTable.update(
+      days.map((d) => [
+        d.day.split("-").reverse().join("/"),
+        money(d.total),
+        num(d.orders),
+      ]),
+    );
+    channelTable.update(
+      channels.map((c) => [
+        c.channel,
+        money(c.total),
+        num(c.orders),
+        `${(c.share * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`,
+      ]),
+    );
+    monthTable.update(months.map((m) => [monthLabel(m.month), money(m.total)]));
     const bestDay = days.reduce((a, b) => (b.total > a.total ? b : a), days[0]);
     dayBox.area.setAttribute(
       "aria-label",

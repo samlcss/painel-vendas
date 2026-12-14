@@ -3,7 +3,7 @@
 Solte o CSV de vendas de uma loja e veja um painel com gráficos.
 Tudo roda no navegador: **os dados nunca saem do seu computador**.
 
-> Em construção. Etapa atual: **5 — Metas** (ver `CLAUDE.md`, seção 8).
+> Em construção. Etapa atual: **6 — Acabamento** (ver `CLAUDE.md`, seção 8).
 
 ## Como rodar
 
@@ -95,9 +95,18 @@ Abaixo dos cartões, a caixa **Metas** tem campos para digitar a **meta diária*
 - Os gráficos por dia e por mês mostram a meta como linha tracejada. O gráfico "Faturamento por mês" é novo.
 - Os cálculos estão em `src/calculos/metas.ts` (funções puras, com testes) e a tela em `src/painel/metas-tela.ts`.
 
+### Celular e acessibilidade
+
+- **Celular:** o painel foi conferido em tela de 375 px: cartões e gráficos empilham, não há rolagem lateral (teste automático) e os nomes dos canais no gráfico de barras dividem o eixo sem ficar colados.
+- **Teclado:** tudo funciona sem mouse (caixa de arquivo, mapeamento, status, período, metas). O foco aparece sempre com um contorno azul.
+- **Leitor de tela e teclado nos gráficos:** o tooltip dos gráficos só abre com o mouse, então cada gráfico tem logo abaixo "Ver os dados do gráfico em tabela" (abre com Enter), com os mesmos números. Cada gráfico também tem um resumo em texto.
+- **Contraste:** as cores de `src/config.ts` têm um teste que exige contraste mínimo 4,5 : 1 (WCAG AA) em cada par de texto e fundo usado.
+- **Verificação automática:** o teste `tests/e2e/acessibilidade.spec.ts` roda o [axe](https://github.com/dequelabs/axe-core-npm) (regras WCAG 2.1 AA) na tela inicial, no erro, no mapeamento e no painel, no computador e no celular. Ele não substitui testar com leitor de tela de verdade.
+- **Mensagens de erro:** todas dizem o que houve e o que fazer.
+
 ## Tecnologias
 
-TypeScript + Vite, Tailwind CSS, Papa Parse, Apache ECharts, Biome, Vitest, Playwright.
+TypeScript + Vite, Tailwind CSS, Papa Parse, Apache ECharts, Biome, Vitest, Playwright (com axe para acessibilidade).
 Nomes e cores ficam só em `src/config.ts` (valores provisórios).
 
 ## Segurança
