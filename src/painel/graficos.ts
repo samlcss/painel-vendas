@@ -3,6 +3,7 @@ import { GridComponent, TooltipComponent } from "echarts/components";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { colors } from "../config.ts";
+import { el } from "../dom.ts";
 
 // Só o que o painel usa (o ECharts inteiro pesa muito mais).
 echarts.use([
@@ -17,6 +18,7 @@ export const money = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const dayLabel = (iso: string) => iso.split("-").reverse().join("/"); // aaaa-mm-dd → dd/mm/aaaa
+const MAX_ALL_LABELS = 10;
 const axisMoney = (n: number) => n.toLocaleString("pt-BR");
 
 export interface Chart {
@@ -44,8 +46,8 @@ function create(
       type: "category",
       axisLabel:
         kind === "bar"
-          ? // Mostra o nome de todos os canais; os longos quebram em duas linhas.
-            { color: colors.muted, interval: 0, width: 90, overflow: "break" }
+          ? // Nomes longos de canal quebram em duas linhas.
+            { color: colors.muted, width: 90, overflow: "break" }
           : { color: colors.muted },
     },
     yAxis: {
@@ -58,12 +60,28 @@ function create(
     setData(categories, values) {
       chart.setOption({
         tooltip: {
+          // Elementos com textContent, nunca texto HTML: o nome do canal vem do CSV.
           formatter: (params: unknown) => {
             const [point] = params as { dataIndex: number }[];
-            return `${categoryName(categories[point.dataIndex])}\n${money(values[point.dataIndex])}`;
+            const category = categories[point?.dataIndex];
+            if (category === undefined) return "";
+            const box = el("div", "");
+            box.append(
+              el("div", "", categoryName(category)),
+              el("div", "font-semibold", money(values[point.dataIndex])),
+            );
+            return box;
           },
         },
-        xAxis: { data: categories.map(categoryName) },
+        xAxis: {
+          data: categories.map(categoryName),
+          // Mostra o nome de todos os canais se forem poucos; com muitos, o ECharts espaça sozinho.
+          ...(kind === "bar" && {
+            axisLabel: {
+              interval: categories.length <= MAX_ALL_LABELS ? 0 : "auto",
+            },
+          }),
+        },
         series: [{ data: values }],
       });
     },

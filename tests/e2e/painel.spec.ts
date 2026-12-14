@@ -65,12 +65,13 @@ test("mostra cartões e gráficos, com o cancelado já marcado e fora das somas"
   await expect(page.getByLabel("faturado", { exact: true })).not.toBeChecked();
   await expect(page.locator("#dashboard canvas")).toHaveCount(2);
 
-  // Passar o mouse no gráfico abre o tooltip sem violar a CSP (o afterEach confere).
-  const box = await page
-    .locator('[aria-label="Faturamento por dia"]')
-    .boundingBox();
+  // Passar o mouse no gráfico abre o tooltip, com o valor, sem violar a CSP (o afterEach confere).
+  const area = page.locator('[aria-label^="Faturamento por dia"]');
+  await area.scrollIntoViewIfNeeded(); // o mouse só alcança o que está na janela
+  const box = await area.boundingBox();
   if (!box) throw new Error("gráfico sem tamanho");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(area.getByText(/^R\$\s[\d.]+,\d{2}$/)).toBeVisible();
 });
 
 test("desmarcar o status cancelado volta a somar essas linhas", async ({
@@ -109,6 +110,69 @@ test("filtro de período: de/até", async ({ page }) => {
   ).toBeVisible();
   await page.locator("#dashboard").getByLabel("De").fill("");
   await expect(card(page, "Faturamento")).toHaveText(/^R\$\s150,00$/);
+});
+
+test("período sem vendas: zeros, nota e texto do gráfico acompanham", async ({
+  page,
+}) => {
+  await drop(page, SMALL);
+  await confirmMapping(page);
+  const dash = page.locator("#dashboard");
+  await dash.getByLabel("De").fill("2026-12-07"); // só o cancelado, que está fora
+  await expect(card(page, "Faturamento")).toHaveText(/^R\$\s0,00$/);
+  await expect(card(page, "Pedidos")).toHaveText("0");
+  await expect(dash).toContainText("0 linhas nas somas");
+  await expect(
+    page.locator('[aria-label^="Faturamento por dia"]'),
+  ).toHaveAttribute("aria-label", /sem vendas no período/);
+  await expect(dash.getByRole("group", { name: "Período" })).toBeVisible();
+});
+
+test("os gráficos têm um resumo em texto para leitor de tela", async ({
+  page,
+}) => {
+  await drop(page, SMALL);
+  await confirmMapping(page);
+  await expect(
+    page.locator('[aria-label^="Faturamento por dia"]'),
+  ).toHaveAttribute(
+    "aria-label",
+    /2 dias.*maior dia 06\/12\/2026, R\$\s250,00/,
+  );
+  await expect(
+    page.locator('[aria-label^="Faturamento por canal"]'),
+  ).toHaveAttribute("aria-label", /2 canais.*maior canal REVENDA, R\$\s250,00/);
+});
+
+test("status com a mesma grafia em maiúscula/minúscula é um checkbox só", async ({
+  page,
+}) => {
+  await drop(
+    page,
+    "data;canal;status;valor\r\n05/12/2026;LOJA;cancelado;100,00\r\n05/12/2026;LOJA;Cancelado;200,00\r\n05/12/2026;LOJA;faturado;5,00\r\n",
+  );
+  await confirmMapping(page);
+  await expect(page.getByRole("checkbox", { name: /cancelado/i })).toHaveCount(
+    1,
+  );
+  await expect(card(page, "Faturamento")).toHaveText(/^R\$\s5,00$/);
+  await page.getByRole("checkbox", { name: /cancelado/i }).uncheck();
+  await expect(card(page, "Faturamento")).toHaveText(/^R\$\s305,00$/);
+});
+
+test("nome de canal com HTML aparece como texto também no tooltip", async ({
+  page,
+}) => {
+  await drop(page, "data;canal;valor\r\n05/12/2026;<b>x</b>;10,00\r\n");
+  await confirmMapping(page);
+  const area = page.locator('[aria-label^="Faturamento por canal"]');
+  await area.scrollIntoViewIfNeeded();
+  const box = await area.boundingBox();
+  if (!box) throw new Error("gráfico sem tamanho");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // O tooltip é DOM do ECharts: o texto aparece literal e nenhuma tag <b> é criada.
+  await expect(area.getByText("<b>x</b>")).toBeVisible();
+  await expect(page.locator("#dashboard b")).toHaveCount(0);
 });
 
 test("arquivo sem coluna de status: sem a caixa de cancelados", async ({

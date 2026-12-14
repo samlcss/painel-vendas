@@ -13,10 +13,18 @@ import type { ReadResult } from "../leitura/ler.ts";
 import { dateRange } from "../leitura/periodo.ts";
 import { parseDateBR } from "../leitura/valores.ts";
 import type { Mapping } from "../mapeamento/campos.ts";
+import { normalizeName } from "../mapeamento/sugerir.ts";
 import { barChart, type Chart, lineChart, money } from "./graficos.ts";
 import { loadCancelled, saveCancelled } from "./opcoes.ts";
 
 let charts: Chart[] = [];
+
+// Descarta os gráficos (e seus observadores) e esconde o painel.
+export function hideDashboard(): void {
+  for (const chart of charts) chart.dispose();
+  charts = [];
+  byId("dashboard").hidden = true;
+}
 
 const isoDay = (br: string) =>
   parseDateBR(br)?.toISOString().slice(0, 10) ?? "";
@@ -43,8 +51,7 @@ export function showDashboard(
   mapping: Mapping,
   signature: string,
 ): void {
-  for (const chart of charts) chart.dispose();
-  charts = [];
+  hideDashboard();
 
   const root = byId("dashboard");
   const title = el("h2", "text-lg font-semibold text-primary", "Painel");
@@ -56,10 +63,19 @@ export function showDashboard(
     "fieldset",
     "mt-4 rounded-lg border border-muted/30 p-3",
   );
-  const statusValues =
+  // "cancelado" e "Cancelado" são o mesmo status para o cálculo: um checkbox só, pelo nome normalizado.
+  const allValues =
     mapping.status === null ? [] : distinctValues(result.rows, mapping.status);
+  const statusValues = allValues.filter(
+    (value, i) =>
+      normalizeName(value) !== "" &&
+      allValues.findIndex((v) => normalizeName(v) === normalizeName(value)) ===
+        i,
+  );
   const cancelled = new Set(
-    loadCancelled(signature) ?? matchingValues(statusValues, "cancelled"),
+    (loadCancelled(signature) ?? matchingValues(statusValues, "cancelled")).map(
+      normalizeName,
+    ),
   );
   statusBox.append(
     el("legend", "px-1 font-medium", "Quais status contam como cancelado?"),
@@ -68,13 +84,14 @@ export function showDashboard(
   const checks = statusValues.map((value) => {
     const input = el("input", "size-4");
     input.type = "checkbox";
-    input.checked = cancelled.has(value);
+    input.checked = cancelled.has(normalizeName(value));
     const label = el("label", "flex items-center gap-2");
     label.append(input, el("span", "", value)); // texto do CSV: textContent
     input.addEventListener("change", () => {
-      if (input.checked) cancelled.add(value);
-      else cancelled.delete(value);
+      if (input.checked) cancelled.add(normalizeName(value));
+      else cancelled.delete(normalizeName(value));
       saveCancelled(signature, [...cancelled]);
+      prepared = prepare();
       render();
     });
     return label;
@@ -97,10 +114,16 @@ export function showDashboard(
   fromLabel.append(from);
   const toLabel = el("label", "", "até");
   toLabel.append(to);
-  const periodBox = el("div", "mt-4 flex flex-wrap items-center gap-4");
-  periodBox.append(fromLabel, toLabel);
+  const periodBox = el("fieldset", "mt-4 flex flex-wrap items-center gap-4");
+  periodBox.append(
+    el("legend", "mb-1 font-medium", "Período"),
+    fromLabel,
+    toLabel,
+  );
   const periodError = el("p", "mt-2 text-danger");
+  periodError.id = "period-error";
   periodError.setAttribute("role", "alert");
+  periodError.hidden = true;
 
   // --- Cartões e gráficos ---
   const revenue = card(labels.cards.revenue);
@@ -129,16 +152,31 @@ export function showDashboard(
   const channelChart = barChart(channelBox.area);
   charts = [dayChart, channelChart];
 
-  function render(): void {
-    if (from.value !== "" && to.value !== "" && from.value > to.value) {
-      periodError.textContent = "A data inicial é depois da data final.";
-      return;
-    }
-    periodError.textContent = "";
-    const prepared = prepareSales(result.rows, mapping, {
+  // Ler as 100 mil linhas só quando muda a escolha de cancelados, não a cada mudança de data.
+  let prepared = prepare();
+  function prepare() {
+    return prepareSales(result.rows, mapping, {
       cancelledStatuses: [...cancelled],
       rentalTypes: [],
     });
+  }
+  function describe(title: string, parts: string[]): string {
+    return [title, ...parts].join(". ");
+  }
+
+  function render(): void {
+    const invalid =
+      from.value !== "" && to.value !== "" && from.value > to.value;
+    periodError.hidden = !invalid;
+    periodError.textContent = invalid
+      ? "A data inicial é depois da data final."
+      : "";
+    for (const input of [from, to]) {
+      input.setAttribute("aria-invalid", String(invalid));
+      if (invalid) input.setAttribute("aria-describedby", periodError.id);
+      else input.removeAttribute("aria-describedby");
+    }
+    if (invalid) return;
     const sales = filterByPeriod(prepared.sales, from.value, to.value);
     const sum = totals(sales);
     revenue.value.textContent = money(sum.total);
@@ -155,11 +193,37 @@ export function showDashboard(
       channels.map((c) => c.channel),
       channels.map((c) => c.total),
     );
+    // Texto para leitor de tela (a tabela completa fica para a etapa 6).
+    const bestDay = days.reduce((a, b) => (b.total > a.total ? b : a), days[0]);
+    dayBox.area.setAttribute(
+      "aria-label",
+      describe(
+        labels.charts.byDay,
+        days.length === 0
+          ? ["sem vendas no período"]
+          : [
+              `${days.length} dias`,
+              `maior dia ${bestDay.day.split("-").reverse().join("/")}, ${money(bestDay.total)}`,
+            ],
+      ),
+    );
+    channelBox.area.setAttribute(
+      "aria-label",
+      describe(
+        labels.charts.byChannel,
+        channels.length === 0
+          ? ["sem vendas no período"]
+          : [
+              `${channels.length} canais`,
+              `maior canal ${channels[0].channel}, ${money(channels[0].total)}`,
+            ],
+      ),
+    );
 
     const parts = [`${sales.length.toLocaleString("pt-BR")} linhas nas somas`];
     if (prepared.cancelled.lines > 0)
       parts.push(
-        `${prepared.cancelled.lines.toLocaleString("pt-BR")} canceladas fora (${money(prepared.cancelled.value)})`,
+        `${prepared.cancelled.lines.toLocaleString("pt-BR")} canceladas fora, no arquivo todo (${money(prepared.cancelled.value)})`,
       );
     if (prepared.invalidLines > 0)
       parts.push(
