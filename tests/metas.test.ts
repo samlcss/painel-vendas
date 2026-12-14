@@ -5,6 +5,7 @@ import {
   progress,
   realizedIn,
   segmentsOf,
+  topSegments,
 } from "../src/calculos/metas.ts";
 import { prepareSales } from "../src/calculos/vendas.ts";
 import type { Mapping } from "../src/mapeamento/campos.ts";
@@ -151,5 +152,16 @@ describe("metas guardadas", () => {
   it("sem localStorage só não lembra", () => {
     expect(() => saveGoals("a", goals, null)).not.toThrow();
     expect(loadGoals("a", null)).toEqual({});
+  });
+});
+
+describe("topSegments (limite quando há segmentos demais)", () => {
+  it("devolve os N de maior venda, juntando B2C e b2c", () => {
+    // B2C = 100+200+50 = 350, B2B = 300, "" ignorado
+    expect(topSegments(sales, 1)).toEqual([{ key: "b2c", label: "B2C" }]);
+    expect(topSegments(sales, 5)).toEqual([
+      { key: "b2c", label: "B2C" },
+      { key: "b2b", label: "B2B" },
+    ]);
   });
 });

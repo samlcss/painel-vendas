@@ -1,9 +1,10 @@
-import { byMonth, segmentsOf } from "../calculos/metas.ts";
+import { byMonth, segmentsOf, topSegments } from "../calculos/metas.ts";
 import {
   byChannel,
   byDay,
   distinctValues,
   filterByPeriod,
+  limitChannels,
   matchingValues,
   prepareSales,
   totals,
@@ -21,9 +22,17 @@ import {
   lineChart,
   money,
   monthChart,
+  monthLabel,
 } from "./graficos.ts";
 import { createGoalsForm, renderProgress } from "./metas-tela.ts";
 import { loadCancelled, saveCancelled } from "./opcoes.ts";
+import { dataTable } from "./tabela.ts";
+
+// Limites só da tela (os totais e as somas nunca são cortados).
+const CHANNELS_SHOWN = 10; // mais que isso fica ilegível, principalmente no celular
+const MAX_CHANNELS_OK = 50; // acima disso é provável que a coluna Canal esteja errada
+const MAX_SEGMENTS = 50;
+const SEGMENTS_SHOWN = 10;
 
 let charts: Chart[] = [];
 
@@ -158,12 +167,39 @@ export function showDashboard(
   const dayBox = chartBox(labels.charts.byDay);
   const channelBox = chartBox(labels.charts.byChannel);
   const monthBox = chartBox(labels.charts.byMonth);
+  const dayTable = dataTable(labels.charts.byDay, [
+    "Dia",
+    "Faturamento",
+    "Pedidos",
+  ]);
+  const channelTable = dataTable(labels.charts.byChannel, [
+    "Canal",
+    "Faturamento",
+    "Pedidos",
+    "Fatia",
+  ]);
+  const monthTable = dataTable(labels.charts.byMonth, ["Mês", "Faturamento"]);
+  dayBox.box.append(dayTable.box);
+  channelBox.box.append(channelTable.box);
+  monthBox.box.append(monthTable.box);
   const chartsRow = el("div", "mt-4 grid gap-4 lg:grid-cols-2");
   chartsRow.append(dayBox.box, channelBox.box, monthBox.box);
 
   // --- Metas (digitadas; ficam no navegador) e meta x realizado ---
-  const segments = segmentsOf(prepared.sales);
-  const goalsForm = createGoalsForm(signature, segments, () => render());
+  const allSegments = segmentsOf(prepared.sales);
+  // Segmentos demais quase sempre querem dizer coluna errada: mostra só os maiores e avisa.
+  const tooMany = allSegments.length > MAX_SEGMENTS;
+  const segments = tooMany
+    ? topSegments(prepared.sales, SEGMENTS_SHOWN)
+    : allSegments;
+  const goalsForm = createGoalsForm(
+    signature,
+    segments,
+    () => render(),
+    tooMany
+      ? `O arquivo tem ${allSegments.length.toLocaleString("pt-BR")} segmentos diferentes. Mostro só os ${SEGMENTS_SHOWN} de maior venda. Confira se a coluna Segmento está certa (use "Refazer o mapeamento").`
+      : undefined,
+  );
   const progressBox = el(
     "div",
     "mt-4 rounded-lg border border-muted/30 bg-surface p-4",
@@ -238,11 +274,37 @@ export function showDashboard(
       ),
     );
     const channels = byChannel(sales);
+    const shown = limitChannels(channels, CHANNELS_SHOWN);
     channelChart.setData(
-      channels.map((c) => c.channel),
-      channels.map((c) => c.total),
+      shown.items.map((c) => c.channel),
+      shown.items.map((c) => c.total),
     );
-    // Texto para leitor de tela (a tabela completa fica para a etapa 6).
+    channelBox.caption.textContent =
+      shown.hidden === 0
+        ? ""
+        : `Mostrando os ${CHANNELS_SHOWN} maiores de ${channels.length.toLocaleString("pt-BR")} canais; o resto está em Outros.${
+            channels.length > MAX_CHANNELS_OK
+              ? ' Confira se a coluna Canal está certa (use "Refazer o mapeamento").'
+              : ""
+          }`;
+    // Texto para leitor de tela; os números completos estão nas tabelas abaixo de cada gráfico.
+    const num = (n: number) => n.toLocaleString("pt-BR");
+    dayTable.update(
+      days.map((d) => [
+        d.day.split("-").reverse().join("/"),
+        money(d.total),
+        num(d.orders),
+      ]),
+    );
+    channelTable.update(
+      channels.map((c) => [
+        c.channel,
+        money(c.total),
+        num(c.orders),
+        `${(c.share * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`,
+      ]),
+    );
+    monthTable.update(months.map((m) => [monthLabel(m.month), money(m.total)]));
     const bestDay = days.reduce((a, b) => (b.total > a.total ? b : a), days[0]);
     dayBox.area.setAttribute(
       "aria-label",
@@ -263,7 +325,7 @@ export function showDashboard(
         channels.length === 0
           ? ["sem vendas no período"]
           : [
-              `${channels.length} canais`,
+              `${channels.length} canais${shown.hidden > 0 ? ` (gráfico mostra os ${CHANNELS_SHOWN} maiores)` : ""}`,
               `maior canal ${channels[0].channel}, ${money(channels[0].total)}`,
             ],
       ),

@@ -211,3 +211,188 @@ test("grande.csv: o painel aparece em menos de 3 s", async ({ page }) => {
   await expect(card(page, "Pedidos")).not.toHaveText("", { timeout: 15_000 });
   expect(Date.now() - started).toBeLessThan(3000);
 });
+
+test.describe("tabelas de dados (alternativa em texto dos gráficos)", () => {
+  test("abre só com o teclado e traz os mesmos números", async ({ page }) => {
+    await drop(page, SMALL);
+    await confirmMapping(page);
+    const summary = page.getByText("Ver os dados do gráfico", {
+      exact: false,
+    });
+    await expect(summary).toHaveCount(3);
+
+    // Teclado: foco no resumo da tabela do gráfico por dia e Enter.
+    await summary.first().focus();
+    await page.keyboard.press("Enter");
+    const table = page.getByRole("table", { name: "Faturamento por dia" });
+    await expect(table).toBeVisible();
+    await expect(table.getByRole("row")).toHaveCount(3); // cabeçalho + 05/12 e 06/12 (07/12 é cancelado)
+    await expect(
+      table.getByRole("row", { name: /05\/12\/2026/ }),
+    ).toContainText(/R\$\s150,00/);
+    await expect(
+      table.getByRole("row", { name: /06\/12\/2026/ }),
+    ).toContainText(/R\$\s250,00/);
+  });
+
+  test("acompanha o filtro de período e os cancelados", async ({ page }) => {
+    await drop(page, SMALL);
+    await confirmMapping(page);
+    await page.getByText("Ver os dados do gráfico").first().click();
+    const table = page.getByRole("table", { name: "Faturamento por dia" });
+    await page.locator("#dashboard").getByLabel("De").fill("2026-12-06");
+    await expect(table.getByRole("row")).toHaveCount(2);
+    await page.getByLabel("cancelado", { exact: true }).uncheck();
+    await expect(table.getByRole("row")).toHaveCount(3); // 06/12 e 07/12
+  });
+
+  test("canal com HTML aparece como texto na tabela", async ({ page }) => {
+    await drop(page, "data;canal;valor\r\n05/12/2026;<b>x</b>;10,00\r\n");
+    await confirmMapping(page);
+    await page.getByText("Ver os dados do gráfico").nth(1).click();
+    const table = page.getByRole("table", { name: "Faturamento por canal" });
+    await expect(table).toContainText("<b>x</b>");
+    await expect(page.locator("#dashboard b")).toHaveCount(0);
+  });
+});
+
+test("no celular não aparece barra de rolagem horizontal", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  const overflow = () =>
+    page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+  await drop(page, SMALL);
+  await expect(
+    page.getByRole("heading", { name: "Quais colunas são quais?" }),
+  ).toBeVisible();
+  expect(await overflow()).toBe(false);
+  await confirmMapping(page);
+  await expect(card(page, "Faturamento")).toBeVisible();
+  expect(await overflow()).toBe(false);
+});
+
+test("dentro do painel dá para usar só o teclado (checkbox, datas, metas)", async ({
+  page,
+}) => {
+  await drop(page, SMALL);
+  await confirmMapping(page);
+  // O foco abre no título do painel; o primeiro Tab cai no primeiro checkbox de status.
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("cancelado", { exact: true })).toBeFocused();
+  await page.keyboard.press("Space"); // desmarca: o cancelado volta às somas
+  await expect(card(page, "Faturamento")).toHaveText(/^R\$\s1\.400,00$/);
+  // O foco tem contorno visível.
+  const outline = await page
+    .getByLabel("cancelado", { exact: true })
+    .evaluate((node) => getComputedStyle(node).outlineStyle);
+  expect(outline).not.toBe("none");
+});
+
+test.describe("coluna errada (canal ou segmento com valores demais)", () => {
+  // 600 canais diferentes, 1 linha cada, R$ 10,00 por linha: total R$ 6.000,00
+  const manyChannels = [
+    "data;canal;valor",
+    ...Array.from(
+      { length: 600 },
+      (_, i) => `05/12/2026;cliente ${i + 1};10,00`,
+    ),
+    "",
+  ].join("\r\n");
+
+  test("gráfico mostra os 10 maiores e avisa; a tabela tem no máximo 500 linhas; o total não muda", async ({
+    page,
+  }) => {
+    await drop(page, manyChannels);
+    await confirmMapping(page);
+    await expect(card(page, "Faturamento")).toHaveText(/^R\$\s6\.000,00$/);
+    await expect(
+      page
+        .locator("#dashboard")
+        .getByText(/Mostrando os 10 maiores de 600 canais/),
+    ).toBeVisible();
+    await expect(
+      page
+        .locator("#dashboard")
+        .getByText(/Confira se a coluna Canal está certa/),
+    ).toBeVisible();
+
+    await page.getByText("Ver os dados do gráfico").nth(1).click();
+    const table = page.getByRole("table", { name: "Faturamento por canal" });
+    await expect(table.getByRole("row")).toHaveCount(501); // cabeçalho + 500
+    await expect(
+      page.locator("#dashboard").getByText("Mostrando 500 de 600 linhas."),
+    ).toBeVisible();
+  });
+
+  test("poucos canais além do limite: aviso sem o alerta de coluna errada", async ({
+    page,
+  }) => {
+    const twelve = [
+      "data;canal;valor",
+      ...Array.from(
+        { length: 12 },
+        (_, i) => `05/12/2026;canal ${i + 1};10,00`,
+      ),
+      "",
+    ].join("\r\n");
+    await drop(page, twelve);
+    await confirmMapping(page);
+    await expect(
+      page
+        .locator("#dashboard")
+        .getByText(/Mostrando os 10 maiores de 12 canais/),
+    ).toBeVisible();
+    await expect(
+      page.locator("#dashboard").getByText(/Confira se a coluna Canal/),
+    ).toHaveCount(0);
+  });
+
+  test("segmentos demais: só os 10 maiores nas metas, com aviso", async ({
+    page,
+  }) => {
+    const rows = Array.from(
+      { length: 60 },
+      (_, i) => `05/12/2026;LOJA;seg ${i + 1};${i + 1},00`,
+    );
+    await drop(page, ["data;canal;segmento;valor", ...rows, ""].join("\r\n"));
+    await confirmMapping(page);
+    await expect(page.getByLabel(/^Meta mensal/)).toHaveCount(11); // loja toda + 10
+    await expect(
+      page.locator("#dashboard").getByText(/60 segmentos diferentes/),
+    ).toBeVisible();
+    await expect(
+      page.getByLabel("Meta mensal — seg 60", { exact: true }),
+    ).toBeVisible(); // o de maior venda está lá
+    await expect(
+      page.getByLabel("Meta mensal — seg 1", { exact: true }),
+    ).toHaveCount(0);
+  });
+
+  test("100 mil canais diferentes: o painel abre sem travar", async ({
+    page,
+  }) => {
+    const content = [
+      "data;canal;valor",
+      ...Array.from(
+        { length: 100_000 },
+        (_, i) => `05/12/2026;cliente ${i};1,00`,
+      ),
+      "",
+    ].join("\r\n");
+    await drop(page, content);
+    const started = Date.now();
+    await confirmMapping(page);
+    await expect(card(page, "Faturamento")).toHaveText(/^R\$\s100\.000,00$/, {
+      timeout: 15_000,
+    });
+    expect(Date.now() - started).toBeLessThan(5000);
+    // Ainda responde: abre a tabela (limitada) sem travar.
+    await page.getByText("Ver os dados do gráfico").nth(1).click();
+    await expect(
+      page.getByText("Mostrando 500 de 100.000 linhas."),
+    ).toBeVisible({ timeout: 3000 });
+  });
+});

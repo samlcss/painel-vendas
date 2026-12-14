@@ -43,7 +43,9 @@ export function mountDropZone(onResult: (result: ReadResult) => void): void {
     } catch (e) {
       if (isLatest()) {
         error.textContent =
-          e instanceof ReadError ? e.message : "Não consegui ler o arquivo.";
+          e instanceof ReadError
+            ? e.message
+            : "Não consegui ler o arquivo. Tente de novo ou use outro arquivo.";
         error.hidden = false;
       }
     } finally {

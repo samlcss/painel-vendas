@@ -24,6 +24,7 @@ export function createGoalsForm(
   signature: string,
   segments: Group[],
   onChange: () => void,
+  notice?: string,
 ): { box: HTMLElement; goals: () => Goals } {
   const goals = loadGoals(signature);
   const groups: Group[] = [{ key: "", label: TOTAL_LABEL }, ...segments];
@@ -37,6 +38,7 @@ export function createGoalsForm(
       "Digite em reais (por exemplo 1.500,00). Deixe em branco para não ter meta. Ficam guardadas neste navegador.",
     ),
   );
+  if (notice) box.append(el("p", "mt-2 text-sm", notice));
   const error = el("p", "mt-2 text-danger");
   error.setAttribute("role", "alert");
   error.hidden = true;

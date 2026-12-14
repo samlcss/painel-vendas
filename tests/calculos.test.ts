@@ -5,6 +5,7 @@ import {
   byDay,
   distinctValues,
   filterByPeriod,
+  limitChannels,
   matchingValues,
   prepareSales,
   totals,
@@ -348,5 +349,50 @@ describe("com o arquivo sintético (semente fixa)", () => {
       Math.round(list.reduce((s, x) => s + x.total * 100, 0)) / 100;
     expect(sum(byDay(sales))).toBe(total);
     expect(sum(byChannel(sales))).toBe(total);
+  });
+});
+
+describe("limitChannels (gráfico com poucos canais legíveis)", () => {
+  const channels = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      channel: `C${i + 1}`,
+      total: (n - i) * 10, // do maior para o menor
+    }));
+
+  it("até o limite, devolve tudo sem 'Outros'", () => {
+    expect(limitChannels(channels(10), 10)).toEqual({
+      items: channels(10),
+      hidden: 0,
+    });
+    expect(limitChannels([], 10)).toEqual({ items: [], hidden: 0 });
+  });
+
+  it("acima do limite, junta o resto em 'Outros (N canais)' por último", () => {
+    // 12 canais: 120,110,...,10. Os 10 maiores ficam; sobram 20 e 10 = 30.
+    const { items, hidden } = limitChannels(channels(12), 10);
+    expect(hidden).toBe(2);
+    expect(items).toHaveLength(11);
+    expect(items[9].channel).toBe("C10");
+    expect(items[10]).toEqual({ channel: "Outros (2 canais)", total: 30 });
+  });
+
+  it("'Outros' fica por último mesmo quando é a maior barra", () => {
+    const many = [
+      { channel: "A", total: 5 },
+      ...Array.from({ length: 20 }, (_, i) => ({ channel: `x${i}`, total: 1 })),
+    ];
+    const { items } = limitChannels(many, 1);
+    expect(items.map((i) => i.channel)).toEqual(["A", "Outros (20 canais)"]);
+    expect(items[1].total).toBe(20);
+  });
+
+  it("a soma das barras é igual ao total (não perde centavos)", () => {
+    const list = Array.from({ length: 30 }, (_, i) => ({
+      channel: `c${i}`,
+      total: 0.1,
+    }));
+    const { items } = limitChannels(list, 10);
+    const sum = items.reduce((s, i) => s + i.total * 100, 0);
+    expect(Math.round(sum)).toBe(300);
   });
 });
