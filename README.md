@@ -105,6 +105,14 @@ Abaixo dos cartões, a caixa **Metas** tem campos para digitar a **meta diária*
 - **Mensagens de erro:** todas dizem o que houve e o que fazer.
 - **Coluna errada (valores demais):** se a coluna de Canal ou de Segmento tiver valores demais (por exemplo, clientes no lugar de canais), a tela não trava: o gráfico de canais mostra os 10 maiores e uma barra "Outros (N canais)", a tabela mostra no máximo 500 linhas, e a caixa de Metas mostra só os 10 segmentos de maior venda (se houver mais de 50). Sempre com um aviso para conferir a coluna. Os totais e as somas nunca são cortados.
 
+### Visual (etapa 7)
+
+- **Tela inicial:** título, frase de privacidade, três passos e um desenho (CSV vira painel) acima da caixa de soltar. Some depois que um arquivo é lido.
+- **Painel:** o faturamento é o destaque (número grande com o período); Pedidos e Ticket médio ficam ao lado; o gráfico por dia ocupa o topo. Filtros numa faixa só. "Detalhes da leitura" fica recolhido no fim.
+- **Modo noturno e paletas:** o botão "Modo noturno" e o seletor "Paleta" ficam no topo. Há duas paletas bem diferentes, "Azul e cinza" (grafite e azul) e "Pastel" (rosa e menta), cada uma com versão clara e escura. Sem escolha guardada, o site segue o modo do sistema. A escolha fica no `localStorage` (`painel-vendas:tema`). Todas as cores ficam em `src/config.ts` e têm teste de contraste (texto 4,5 : 1; barras e linhas 3 : 1).
+- **Fonte:** IBM Plex Sans, empacotada do npm (`@fontsource-variable/ibm-plex-sans`, licença OFL). Nada vem de CDN.
+- **Ampliar:** cada gráfico tem um botão "Ampliar" que abre uma janela grande com o gráfico e a tabela completa. Fecha com Esc ou "Fechar", e o foco volta ao botão.
+
 ## Tecnologias
 
 TypeScript + Vite, Tailwind CSS, Papa Parse, Apache ECharts, Biome, Vitest, Playwright (com axe para acessibilidade).

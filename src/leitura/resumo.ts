@@ -59,23 +59,36 @@ export function renderSummary(
     "text-lg font-semibold text-primary",
     "Resumo da leitura",
   );
-  heading.tabIndex = -1; // para receber o foco ao abrir o resumo
   const redo = el(
     "button",
-    "mt-3 rounded-lg border border-primary px-3 py-1 text-primary",
+    "rounded-xl border border-primary px-3 py-1.5 text-primary",
     "Refazer o mapeamento",
   );
   redo.type = "button";
   redo.addEventListener("click", onRedo);
 
+  // O botão de refazer fica sempre à vista; o resto (que raramente interessa) fica recolhido.
   const root = byId("summary");
-  root.replaceChildren(
+  const content = el(
+    "div",
+    "mt-3 rounded-2xl border border-border bg-surface p-5",
+  );
+  content.append(
     heading,
     reading,
     el("h3", "mt-4 font-semibold", "Colunas usadas"),
     used,
-    redo,
   );
+  const details = el("details", "mt-4");
+  details.append(
+    el(
+      "summary",
+      "cursor-pointer font-medium text-primary",
+      "Detalhes da leitura",
+    ),
+    content,
+  );
+  root.replaceChildren(redo, details);
 
   if (result.ignoredCount > 0) {
     const reasons = el("ul", "mt-2 list-disc pl-6");
@@ -90,16 +103,15 @@ export function renderSummary(
     }
     const hidden =
       result.ignoredCount - Math.min(result.ignored.length, MAX_SHOWN);
-    root.append(
+    content.append(
       el("h3", "mt-4 font-semibold", "Linhas ignoradas"),
       reasons,
       examples,
     );
     if (hidden > 0)
-      root.append(
+      content.append(
         el("p", "mt-1 text-sm text-muted", `…e mais ${number(hidden)}.`),
       );
   }
   root.hidden = false;
-  heading.focus();
 }

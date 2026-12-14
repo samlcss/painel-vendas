@@ -22,5 +22,18 @@ const csp: Plugin = {
 export default defineConfig({
   base: "./", // caminhos relativos: funciona no Pages (/painel-vendas/) e local
   plugins: [tailwindcss(), csp],
+  // Fontes ficam como arquivos do site. Embutidas como data: a CSP (default-src 'self') as bloquearia.
+  build: { assetsInlineLimit: 0 },
+  // Só afeta o "npm run dev": sem isso o Vite descobre o papaparse na primeira leitura,
+  // otimiza na hora e recarrega a página (a "piscada" ao soltar o primeiro arquivo).
+  optimizeDeps: {
+    include: [
+      "papaparse",
+      "echarts/core",
+      "echarts/charts",
+      "echarts/components",
+      "echarts/renderers",
+    ],
+  },
   test: { include: ["tests/**/*.test.ts"] },
 });

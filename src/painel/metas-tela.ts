@@ -29,7 +29,10 @@ export function createGoalsForm(
   const goals = loadGoals(signature);
   const groups: Group[] = [{ key: "", label: TOTAL_LABEL }, ...segments];
 
-  const box = el("fieldset", "mt-4 rounded-lg border border-muted/30 p-3");
+  const box = el(
+    "fieldset",
+    "min-w-0 rounded-2xl border border-border bg-surface p-5",
+  );
   box.append(
     el("legend", "px-1 font-medium", "Metas"),
     el(
@@ -57,7 +60,7 @@ export function createGoalsForm(
     for (const field of ["daily", "monthly"] as const) {
       const input = el(
         "input",
-        "w-full rounded border border-muted bg-surface p-1",
+        "w-full rounded-lg border border-border bg-surface px-2 py-1",
       );
       input.type = "text";
       input.inputMode = "decimal";
@@ -110,7 +113,7 @@ function line(
       }`,
     ),
   );
-  const bar = el("progress", "mt-1 h-2 w-full accent-primary");
+  const bar = el("progress", "mt-1 w-full");
   bar.max = 100;
   bar.value = Math.min(result.percent, 100);
   bar.setAttribute("aria-label", `${title}: ${result.percent}% da meta`);

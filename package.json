@@ -31,6 +31,7 @@
     "vitest": "5.1.2"
   },
   "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "5.3.1",
     "echarts": "6.1.0",
     "papaparse": "5.7.1"
   }

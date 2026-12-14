@@ -1,17 +1,57 @@
 @import "tailwindcss";
+@import "@fontsource-variable/ibm-plex-sans/wght.css";
 
 /* As cores vêm de src/config.ts (applyColors). Aqui só ligamos cada uma a uma classe do Tailwind. */
 @theme {
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--app-background);
   --color-foreground: var(--app-foreground);
   --color-primary: var(--app-primary);
   --color-surface: var(--app-surface);
+  --color-tint: var(--app-tint);
   --color-muted: var(--app-muted);
   --color-danger: var(--app-danger);
+  --color-goal: var(--app-goal);
+  --color-accent: var(--app-accent);
+  --color-border: var(--app-border);
+}
+
+body {
+  /* Números do mesmo tamanho: valores em reais ficam alinhados em coluna. */
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
 }
 
 /* Foco sempre visível, na cor principal, para quem navega pelo teclado. */
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+/* A página tem dois estados: "inicio" (sem arquivo ainda) e "arquivo" (painel). */
+body[data-estado="arquivo"] #intro {
+  display: none;
+}
+body[data-estado="arquivo"] #drop-zone {
+  margin-top: 1rem;
+  padding: 1rem;
+}
+
+/* Barra de progresso (metas e leitura do arquivo) na cor do tema, em vez do verde do navegador. */
+progress {
+  appearance: none;
+  height: 0.5rem;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: var(--color-tint);
+}
+progress::-webkit-progress-bar {
+  background: var(--color-tint);
+}
+progress::-webkit-progress-value {
+  background: var(--color-accent);
+  border-radius: 9999px;
+}
+progress::-moz-progress-bar {
+  background: var(--color-accent);
 }

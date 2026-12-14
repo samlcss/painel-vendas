@@ -25,7 +25,7 @@ export function showMapping(
   const form = el("form", "");
   const error = el(
     "p",
-    "mt-4 rounded-lg border border-danger bg-surface p-3 text-danger",
+    "mt-4 rounded-xl border border-danger bg-surface p-3 text-danger",
   );
   error.setAttribute("role", "alert");
   error.hidden = true;
@@ -34,7 +34,7 @@ export function showMapping(
     const select = document.createElement("select");
     select.id = `map-${field.key}`;
     select.className =
-      "mt-1 block w-full rounded border border-muted bg-surface p-2";
+      "mt-1 block w-full rounded-lg border border-border bg-surface p-2";
     select.append(
       new Option(field.required ? "Escolha a coluna…" : "(não tem)", ""),
     );
@@ -76,7 +76,7 @@ export function showMapping(
 
   const button = el(
     "button",
-    "mt-6 rounded-lg bg-primary px-4 py-2 font-medium text-surface",
+    "mt-6 rounded-xl bg-primary px-5 py-2.5 font-medium text-surface",
     "Confirmar e ver o resumo",
   );
   button.type = "submit";
