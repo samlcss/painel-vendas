@@ -23,7 +23,9 @@ export function parseGoal(
   const value = parseNumberBR(text);
   if (value === null || value < 0)
     return { error: "Digite um valor em reais, como 1.500,00." };
-  return { value };
+  // Centavos inteiros: o que a tela mostra (2 casas) é o que entra nas contas.
+  // toPrecision evita 10,005 virar 10,00 por causa do ponto flutuante.
+  return { value: Math.round(Number((value * 100).toPrecision(12))) / 100 };
 }
 
 const isMoney = (v: unknown): v is number | null =>

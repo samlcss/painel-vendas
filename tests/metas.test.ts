@@ -98,6 +98,11 @@ describe("parseGoal (o que a pessoa digita)", () => {
     ["1500", { value: 1500 }],
     ["R$ 2.000,50", { value: 2000.5 }],
     ["0", { value: 0 }],
+    // Menos de um centavo não existe: arredonda, para o que aparece ser o que é usado.
+    ["0,001", { value: 0 }],
+    ["10,005", { value: 10.01 }],
+    ["1.500,456", { value: 1500.46 }],
+    ["0,004", { value: 0 }],
   ])("aceita %j", (text, expected) => {
     expect(parseGoal(text)).toEqual(expected);
   });
