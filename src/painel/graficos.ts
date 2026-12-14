@@ -22,7 +22,8 @@ const MAX_ALL_LABELS = 10;
 const axisMoney = (n: number) => n.toLocaleString("pt-BR");
 
 export interface Chart {
-  setData(categories: string[], values: number[]): void;
+  // goal: linha tracejada da meta (valor igual em todo o eixo); null = sem meta.
+  setData(categories: string[], values: number[], goal?: number | null): void;
   dispose(): void;
 }
 
@@ -54,10 +55,20 @@ function create(
       type: "value",
       axisLabel: { color: colors.muted, formatter: axisMoney },
     },
-    series: [{ type: kind, color: colors.primary, symbol: "none" }],
+    series: [
+      { type: kind, color: colors.primary, symbol: "none" },
+      {
+        type: "line",
+        color: colors.foreground,
+        symbol: "none",
+        lineStyle: { type: "dashed", width: 2 },
+        silent: true,
+        data: [],
+      },
+    ],
   });
   return {
-    setData(categories, values) {
+    setData(categories, values, goal = null) {
       chart.setOption({
         tooltip: {
           // Elementos com textContent, nunca texto HTML: o nome do canal vem do CSV.
@@ -70,6 +81,8 @@ function create(
               el("div", "", categoryName(category)),
               el("div", "font-semibold", money(values[point.dataIndex])),
             );
+            if (goal !== null)
+              box.append(el("div", "text-sm", `Meta: ${money(goal)}`));
             return box;
           },
         },
@@ -82,7 +95,10 @@ function create(
             },
           }),
         },
-        series: [{ data: values }],
+        series: [
+          { data: values },
+          { data: goal === null ? [] : categories.map(() => goal) },
+        ],
       });
     },
     dispose() {
@@ -94,5 +110,9 @@ function create(
 
 export const lineChart = (container: HTMLElement) =>
   create(container, "line", dayLabel);
+export const monthLabel = (month: string) =>
+  month.split("-").reverse().join("/"); // aaaa-mm → mm/aaaa
+export const monthChart = (container: HTMLElement) =>
+  create(container, "bar", monthLabel);
 export const barChart = (container: HTMLElement) =>
   create(container, "bar", (name) => name);

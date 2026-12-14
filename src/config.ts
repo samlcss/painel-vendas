@@ -11,6 +11,7 @@ export const labels = {
   charts: {
     byDay: "Faturamento por dia",
     byChannel: "Faturamento por canal",
+    byMonth: "Faturamento por mês",
   },
 };
 

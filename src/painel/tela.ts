@@ -1,3 +1,4 @@
+import { byMonth, segmentsOf } from "../calculos/metas.ts";
 import {
   byChannel,
   byDay,
@@ -14,7 +15,14 @@ import { dateRange } from "../leitura/periodo.ts";
 import { parseDateBR } from "../leitura/valores.ts";
 import type { Mapping } from "../mapeamento/campos.ts";
 import { normalizeName } from "../mapeamento/sugerir.ts";
-import { barChart, type Chart, lineChart, money } from "./graficos.ts";
+import {
+  barChart,
+  type Chart,
+  lineChart,
+  money,
+  monthChart,
+} from "./graficos.ts";
+import { createGoalsForm, renderProgress } from "./metas-tela.ts";
 import { loadCancelled, saveCancelled } from "./opcoes.ts";
 
 let charts: Chart[] = [];
@@ -36,13 +44,18 @@ function card(title: string): { box: HTMLElement; value: HTMLElement } {
   return { box, value };
 }
 
-function chartBox(title: string): { box: HTMLElement; area: HTMLElement } {
+function chartBox(title: string): {
+  box: HTMLElement;
+  area: HTMLElement;
+  caption: HTMLElement;
+} {
+  const caption = el("p", "text-sm text-muted");
   const area = el("div", "mt-2 h-72 w-full");
   area.setAttribute("role", "img");
   area.setAttribute("aria-label", title);
   const box = el("div", "rounded-lg border border-muted/30 bg-surface p-4");
-  box.append(el("h3", "font-semibold", title), area);
-  return { box, area };
+  box.append(el("h3", "font-semibold", title), caption, area);
+  return { box, area, caption };
 }
 
 // Cartões e gráficos (CLAUDE.md, seção 4.3). Os números vêm de src/calculos/ (funções puras).
@@ -101,6 +114,15 @@ export function showDashboard(
   statusBox.append(checkList);
   statusBox.hidden = statusValues.length === 0;
 
+  // Ler as 100 mil linhas só quando muda a escolha de cancelados, não a cada mudança de data.
+  let prepared = prepare();
+  function prepare() {
+    return prepareSales(result.rows, mapping, {
+      cancelledStatuses: [...cancelled],
+      rentalTypes: [],
+    });
+  }
+
   // --- Período (de/até) ---
   const range = dateRange(result.rows, mapping.date ?? 0);
   const from = el("input", "ml-2 rounded border border-muted bg-surface p-1");
@@ -135,9 +157,17 @@ export function showDashboard(
 
   const dayBox = chartBox(labels.charts.byDay);
   const channelBox = chartBox(labels.charts.byChannel);
+  const monthBox = chartBox(labels.charts.byMonth);
   const chartsRow = el("div", "mt-4 grid gap-4 lg:grid-cols-2");
-  chartsRow.append(dayBox.box, channelBox.box);
+  chartsRow.append(dayBox.box, channelBox.box, monthBox.box);
 
+  // --- Metas (digitadas; ficam no navegador) e meta x realizado ---
+  const segments = segmentsOf(prepared.sales);
+  const goalsForm = createGoalsForm(signature, segments, () => render());
+  const progressBox = el(
+    "div",
+    "mt-4 rounded-lg border border-muted/30 bg-surface p-4",
+  );
   root.replaceChildren(
     title,
     statusBox,
@@ -145,21 +175,16 @@ export function showDashboard(
     periodError,
     cards,
     note,
+    goalsForm.box,
+    progressBox,
     chartsRow,
   );
   root.hidden = false; // antes de criar os gráficos: eles medem o tamanho da caixa
   const dayChart = lineChart(dayBox.area);
   const channelChart = barChart(channelBox.area);
-  charts = [dayChart, channelChart];
+  const monthlyChart = monthChart(monthBox.area);
+  charts = [dayChart, channelChart, monthlyChart];
 
-  // Ler as 100 mil linhas só quando muda a escolha de cancelados, não a cada mudança de data.
-  let prepared = prepare();
-  function prepare() {
-    return prepareSales(result.rows, mapping, {
-      cancelledStatuses: [...cancelled],
-      rentalTypes: [],
-    });
-  }
   function describe(title: string, parts: string[]): string {
     return [title, ...parts].join(". ");
   }
@@ -183,10 +208,34 @@ export function showDashboard(
     orders.value.textContent = sum.orders.toLocaleString("pt-BR");
     ticket.value.textContent = money(sum.averageTicket);
 
+    const totalGoal = goalsForm.goals()[""];
     const days = byDay(sales);
     dayChart.setData(
       days.map((d) => d.day),
       days.map((d) => d.total),
+      totalGoal?.daily ?? null,
+    );
+    const months = byMonth(sales);
+    monthlyChart.setData(
+      months.map((m) => m.month),
+      months.map((m) => m.total),
+      totalGoal?.monthly ?? null,
+    );
+    dayBox.caption.textContent = totalGoal?.daily
+      ? `Linha tracejada: meta diária de ${money(totalGoal.daily)}.`
+      : "";
+    monthBox.caption.textContent = totalGoal?.monthly
+      ? `Linha tracejada: meta mensal de ${money(totalGoal.monthly)}.`
+      : "";
+    renderProgress(progressBox, sales, goalsForm.goals(), segments);
+    monthBox.area.setAttribute(
+      "aria-label",
+      describe(
+        labels.charts.byMonth,
+        months.length === 0
+          ? ["sem vendas no período"]
+          : [`${months.length} ${months.length === 1 ? "mês" : "meses"}`],
+      ),
     );
     const channels = byChannel(sales);
     channelChart.setData(
