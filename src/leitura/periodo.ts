@@ -17,3 +17,7 @@ export function dateRange(
   if (!Number.isFinite(min)) return null;
   return { from: formatDateBR(new Date(min)), to: formatDateBR(new Date(max)) };
 }
+
+// dd/mm/aaaa → aaaa-mm-dd ("" se não for uma data).
+export const isoDay = (br: string): string =>
+  parseDateBR(br)?.toISOString().slice(0, 10) ?? "";

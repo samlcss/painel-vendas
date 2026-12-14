@@ -124,7 +124,7 @@ Abaixo dos cartões, a caixa **Metas** tem campos para digitar a **meta diária*
 Com o painel aberto, o bloco **"Comparar com outro arquivo"** aceita o CSV do período anterior (por exemplo, o mês passado). O arquivo é lido no navegador, como o primeiro, com as mesmas validações de segurança. O primeiro é o **atual** e o segundo é o **anterior**.
 
 - **Números lado a lado:** faturamento, pedidos e ticket médio dos dois, com a variação em % e em reais (queda em vermelho; o sinal + ou - vale mesmo sem enxergar a cor).
-- **Gráfico por dia:** duas linhas, alinhadas pelo **dia do período** (dia 1 com dia 1, dia 2 com dia 2...), não pela data. Dia sem venda conta como zero.
+- **Gráfico por dia:** duas linhas, alinhadas pelo **dia do período** (dia 1 com dia 1, dia 2 com dia 2...), não pela data. O dia 1 é o começo real do período (a primeira data do arquivo, ou o "De" do filtro no arquivo atual), mesmo que as primeiras vendas tenham sido canceladas. Dia sem venda conta como zero.
 - **Gráfico por canal:** barras duplas, com os canais dos dois arquivos juntos (10 maiores + "Outros"). A tabela abaixo traz todos.
 - **Colunas do segundo arquivo:** se o cabeçalho for igual ao do primeiro, vale o mesmo mapeamento. Se for diferente, usa o mapeamento já salvo para ele ou a sugestão automática, quando ela serve. Se nada servir, o site explica: solte esse arquivo sozinho primeiro e confirme as colunas.
 - **Cancelados:** os mesmos status marcados como cancelado valem para os dois arquivos.

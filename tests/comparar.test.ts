@@ -142,6 +142,39 @@ describe("alignByPeriod (dia 1, dia 2... de cada período)", () => {
   });
 });
 
+describe("alignByPeriod: início real do período", () => {
+  it("dia 1 é o início informado, mesmo que os primeiros dias não tenham venda (ex.: só cancelados)", () => {
+    // período atual começa em 05/12, mas a única venda que sobrou é de 06/12 (250,00): dia 1 = 0, dia 2 = 250
+    const result = alignByPeriod(
+      [line("2026-12-06", 25000)],
+      [line("2026-11-03", 20000)],
+      { current: "2026-12-05", previous: "2026-11-03" },
+    );
+    expect(result.labels).toEqual(["1", "2"]);
+    expect(result.current).toEqual([0, 250]);
+    expect(result.previous).toEqual([200, 0]);
+  });
+  it("início informado depois da primeira venda não gera dia negativo", () => {
+    const result = alignByPeriod([line("2026-12-05", 100)], [], {
+      current: "2026-12-10",
+    });
+    expect(result.labels).toEqual(["1"]);
+    expect(result.current).toEqual([1]);
+  });
+  it("sem início informado: começa na primeira venda (como antes)", () => {
+    const result = alignByPeriod([line("2026-12-06", 100)], []);
+    expect(result.current).toEqual([1]);
+  });
+  it("aguenta 300 mil linhas (o limite do arquivo é 500 mil)", () => {
+    const many = Array.from({ length: 300_000 }, (_, i) =>
+      line(`2026-12-${String((i % 28) + 1).padStart(2, "0")}`, 100),
+    );
+    const result = alignByPeriod(many, many);
+    expect(result.labels).toHaveLength(28);
+    expect(result.current[0]).toBe(Math.ceil(300_000 / 28) * 1);
+  });
+});
+
 describe("compareChannels", () => {
   const current = [
     line("2026-12-05", 30000, "LOJA"),

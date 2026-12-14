@@ -9,6 +9,7 @@ import { prepareSales, type SaleLine } from "../calculos/vendas.ts";
 import { el } from "../dom.ts";
 import { readFile } from "../leitura/cliente.ts";
 import type { ReadResult } from "../leitura/ler.ts";
+import { dateRange, isoDay } from "../leitura/periodo.ts";
 import { ReadError } from "../leitura/validar.ts";
 import type { Mapping } from "../mapeamento/campos.ts";
 import { headerSignature, loadMapping } from "../mapeamento/memoria.ts";
@@ -29,7 +30,8 @@ const GENERIC_ERROR =
 export interface Compare {
   box: HTMLElement;
   // Chamado a cada vez que o painel recalcula (período, status cancelados).
-  update(current: SaleLine[]): void;
+  // currentStart: primeiro dia do período atual (aaaa-mm-dd), para alinhar o "dia 1".
+  update(current: SaleLine[], currentStart?: string): void;
   // Texto e gráficos para a imagem exportada; null quando não há comparação.
   exportInfo(): {
     lines: string[];
@@ -208,10 +210,12 @@ export function createCompare(opts: {
     result: ReadResult;
     mapping: Mapping;
     key: string;
+    start: string | undefined; // primeiro dia do arquivo anterior (cancelados contam)
     sales: SaleLine[];
     invalidLines: number;
   } | null = null;
   let currentSales: SaleLine[] = [];
+  let currentStart: string | undefined;
   let token = 0; // leitura mais recente: as antigas são descartadas
   let charts: CompareChart[] = [];
   let info: ReturnType<Compare["exportInfo"]> = null;
@@ -300,7 +304,10 @@ export function createCompare(opts: {
       l.b.textContent = `Anterior (${previousPeriod})`;
     }
 
-    const aligned = alignByPeriod(currentSales, previous);
+    const aligned = alignByPeriod(currentSales, previous, {
+      current: currentStart,
+      previous: state.start,
+    });
     charts[0]?.setCompare(aligned.labels, aligned.current, aligned.previous);
     dayTable.update(
       aligned.labels.map((n, i) => [
@@ -428,7 +435,15 @@ export function createCompare(opts: {
         error.hidden = false;
         return;
       }
-      state = { result: read, mapping, key: "", sales: [], invalidLines: 0 };
+      const range = dateRange(read.rows, mapping.date ?? 0);
+      state = {
+        result: read,
+        mapping,
+        key: "",
+        start: range ? isoDay(range.from) : undefined,
+        sales: [],
+        invalidLines: 0,
+      };
       show();
     } catch (e) {
       if (id === token) {
@@ -459,11 +474,16 @@ export function createCompare(opts: {
 
   return {
     box,
-    update(current) {
+    update(current, start) {
       currentSales = current;
+      currentStart = start;
       render();
     },
     exportInfo: () => (state ? info : null),
-    dispose: disposeCharts,
+    dispose() {
+      token++; // uma leitura ainda em andamento não pode montar nada num painel já descartado
+      state = null;
+      disposeCharts();
+    },
   };
 }

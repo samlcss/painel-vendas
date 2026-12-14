@@ -12,8 +12,7 @@ import {
 import { colors, labels } from "../config.ts";
 import { byId, el } from "../dom.ts";
 import type { ReadResult } from "../leitura/ler.ts";
-import { dateRange } from "../leitura/periodo.ts";
-import { parseDateBR } from "../leitura/valores.ts";
+import { dateRange, isoDay } from "../leitura/periodo.ts";
 import type { Mapping } from "../mapeamento/campos.ts";
 import { normalizeName } from "../mapeamento/sugerir.ts";
 import { type Expansion, openExpanded } from "./ampliar.ts";
@@ -45,9 +44,6 @@ export function hideDashboard(): void {
   charts = [];
   byId("dashboard").hidden = true;
 }
-
-const isoDay = (br: string) =>
-  parseDateBR(br)?.toISOString().slice(0, 10) ?? "";
 
 // Rótulo e valor, nesta ordem (os testes e leitores de tela leem "Pedidos" e depois o número).
 function stat(
@@ -350,7 +346,11 @@ export function showDashboard(
     }
     if (invalid) return;
     const sales = filterByPeriod(prepared.sales, from.value, to.value);
-    compare.update(sales);
+    // Dia 1 da comparação: o "De" do filtro ou, sem ele, a primeira data do arquivo (cancelados contam).
+    compare.update(
+      sales,
+      from.value || (range ? isoDay(range.from) : undefined),
+    );
     const sum = totals(sales);
     revenue.value.textContent = money(sum.total);
 

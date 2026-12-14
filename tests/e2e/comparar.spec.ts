@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { palettes } from "../../src/config.ts";
+import { generateSales, toCsv } from "../../tools/gerar_amostras.ts";
 
 // Atual (A): 05/12 LOJA 100,00 · 06/12 REVENDA 250,00 · 07/12 LOJA cancelado 1.000,00
 // → faturamento 350,00, 2 pedidos, ticket médio 175,00 (o cancelado fica fora)
@@ -101,6 +102,53 @@ test("gráfico por dia alinha dia 1 com dia 1, mesmo com datas diferentes", asyn
     "Dia 1R$ 100,00R$ 200,00",
     "Dia 2R$ 250,00R$ 50,00",
   ]);
+});
+
+test("dia 1 é o começo do período, mesmo quando o primeiro dia só tem venda cancelada", async ({
+  page,
+}) => {
+  // atual: 05/12 só cancelado (fica fora das somas), 06/12 REVENDA 250,00
+  await openPanel(
+    page,
+    [
+      "data;pedido;canal;status;valor",
+      "05/12/2026;1;LOJA;cancelado;1.000,00",
+      "06/12/2026;2;REVENDA;faturado;250,00",
+      "",
+    ].join("\r\n"),
+  );
+  await compareWith(page);
+  const card = page
+    .locator("div", {
+      has: page.getByRole("heading", { name: "Comparação por dia" }),
+    })
+    .last();
+  await card.getByText("Ver os dados do gráfico em tabela").click();
+  const table = card.getByRole("table", { name: "Comparação por dia" });
+  await expect(table.getByRole("row")).toHaveCount(3);
+  const rows = (await table.getByRole("row").allTextContents()).map((r) =>
+    r.replace(/\s/g, " "),
+  );
+  // dia 1 (05/12) sem venda; dia 2 (06/12) = 250,00. Anterior: dia 1 = 200,00, dia 2 = 50,00
+  expect(rows).toEqual([
+    "DiaAtualAnterior",
+    "Dia 1R$ 0,00R$ 200,00",
+    "Dia 2R$ 250,00R$ 50,00",
+  ]);
+});
+
+test("trocar o arquivo principal enquanto a comparação ainda lê não deixa gráficos soltos", async ({
+  page,
+}) => {
+  await openPanel(page);
+  await compareWith(page, toCsv(generateSales(100_000, 3))); // leitura demorada
+  // Sem esperar terminar: pede para refazer o mapeamento (o painel é descartado).
+  await page.getByRole("button", { name: "Refazer o mapeamento" }).click();
+  await expect(page.locator("#dashboard canvas")).toHaveCount(0);
+  // A leitura antiga termina depois; ela não pode montar nada no painel descartado.
+  await page.waitForTimeout(6000);
+  await expect(page.locator("#dashboard canvas")).toHaveCount(0);
+  await expect(page.locator("#dashboard")).toBeHidden();
 });
 
 test("gráfico por canal junta os canais dos dois arquivos", async ({

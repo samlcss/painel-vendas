@@ -36,22 +36,32 @@ export function compareTotals(current: SaleLine[], previous: SaleLine[]) {
 const MS_PER_DAY = 86_400_000;
 const dayNumber = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / MS_PER_DAY;
 
-// Soma por "dia do período": o 1º dia de cada arquivo é o dia 1 (compara 1º com 1º, 2º com 2º...).
+// Soma por "dia do período": o 1º dia de cada período é o dia 1 (compara 1º com 1º, 2º com 2º...).
+// `start` é o início real do período (aaaa-mm-dd). Sem ele, vale a primeira venda que sobrou, o que
+// desloca tudo quando os primeiros dias só tinham vendas canceladas.
 // Dia sem venda vira zero, senão os dois arquivos sairiam deslocados.
-function sumByPeriodDay(lines: SaleLine[]): number[] {
+function sumByPeriodDay(lines: SaleLine[], start?: string): number[] {
   if (lines.length === 0) return [];
-  const start = Math.min(...lines.map((l) => dayNumber(l.day)));
+  // Laço, não Math.min(...lista): com centenas de milhares de linhas o spread estoura a pilha.
+  let first = Number.POSITIVE_INFINITY;
+  for (const l of lines) first = Math.min(first, dayNumber(l.day));
+  const origin =
+    start === undefined ? first : Math.min(first, dayNumber(start));
   const sums: number[] = [];
   for (const l of lines) {
-    const i = dayNumber(l.day) - start;
+    const i = dayNumber(l.day) - origin;
     sums[i] = (sums[i] ?? 0) + l.cents;
   }
   return Array.from(sums, (n) => n ?? 0);
 }
 
-export function alignByPeriod(current: SaleLine[], previous: SaleLine[]) {
-  const a = sumByPeriodDay(current);
-  const b = sumByPeriodDay(previous);
+export function alignByPeriod(
+  current: SaleLine[],
+  previous: SaleLine[],
+  starts: { current?: string; previous?: string } = {},
+) {
+  const a = sumByPeriodDay(current, starts.current);
+  const b = sumByPeriodDay(previous, starts.previous);
   const length = Math.max(a.length, b.length);
   const at = (list: number[], i: number) => (list[i] ?? 0) / 100;
   return {
