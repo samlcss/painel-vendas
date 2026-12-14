@@ -28,10 +28,16 @@ export interface Chart {
   dispose(): void;
 }
 
+// Gráfico da comparação: a série "atual" em destaque e a "anterior" em cinza.
+export interface CompareChart {
+  setCompare(categories: string[], current: number[], previous: number[]): void;
+  dispose(): void;
+}
+
 const FONT = '"IBM Plex Sans Variable", system-ui, sans-serif';
 
 // Tudo que muda com o tema. Roda ao criar o gráfico e de novo quando a pessoa troca paleta ou modo.
-function themeOption(kind: "line" | "bar") {
+function themeOption(kind: "line" | "bar", compare: boolean) {
   const line = { type: "solid", color: colors.border };
   return {
     textStyle: { color: colors.foreground, fontFamily: FONT },
@@ -57,7 +63,17 @@ function themeOption(kind: "line" | "bar") {
             lineStyle: { color: colors.accent, width: 2.5 },
             areaStyle: { color: colors.accent, opacity: 0.12 },
           },
-      { itemStyle: { color: colors.goal }, lineStyle: { color: colors.goal } },
+      compare
+        ? kind === "bar"
+          ? { itemStyle: { color: colors.muted, borderRadius: [4, 4, 0, 0] } }
+          : {
+              itemStyle: { color: colors.muted },
+              lineStyle: { color: colors.muted, width: 2, type: "dashed" },
+            }
+        : {
+            itemStyle: { color: colors.goal },
+            lineStyle: { color: colors.goal },
+          },
     ],
   };
 }
@@ -66,7 +82,8 @@ function create(
   container: HTMLElement,
   kind: "line" | "bar",
   categoryName: (category: string) => string,
-): Chart {
+  compare = false,
+): Chart & CompareChart {
   // Pelo menos o dobro de pixels: a imagem exportada (PNG) copia este desenho e sai nítida.
   const chart = echarts.init(container, undefined, {
     devicePixelRatio: Math.max(2, window.devicePixelRatio),
@@ -91,20 +108,40 @@ function create(
     yAxis: { type: "value", axisLabel: { formatter: axisMoney } },
     series: [
       { type: kind, symbol: "none" },
-      {
-        type: "line",
-        symbol: "none",
-        lineStyle: { type: "dashed", width: 2 },
-        silent: true,
-        data: [],
-      },
+      compare
+        ? { type: kind, symbol: "none" }
+        : {
+            type: "line",
+            symbol: "none",
+            lineStyle: { type: "dashed", width: 2 },
+            silent: true,
+            data: [],
+          },
     ],
   });
-  const restyle = () => chart.setOption(themeOption(kind));
+  const restyle = () => chart.setOption(themeOption(kind, compare));
   restyle();
   document.addEventListener(THEME_EVENT, restyle);
   // O gráfico é desenhado num canvas: quando a fonte termina de carregar, desenha de novo com ela.
   document.fonts.ready.then(() => !chart.isDisposed() && restyle());
+  const xAxisFor = (categories: string[]) => ({
+    data: categories.map(categoryName),
+    // Mostra o nome de todos os canais se forem poucos; com muitos, o ECharts espaça sozinho.
+    ...(kind === "bar" && {
+      axisLabel: {
+        interval: categories.length <= MAX_ALL_LABELS ? 0 : "auto",
+        // Em tela estreita cada nome ganha só a sua fatia do eixo; senão ficam colados.
+        width: Math.max(
+          40,
+          Math.min(
+            90,
+            Math.floor(container.clientWidth / Math.max(categories.length, 1)) -
+              8,
+          ),
+        ),
+      },
+    }),
+  });
   return {
     setData(categories, values, goal = null) {
       chart.setOption({
@@ -124,29 +161,35 @@ function create(
             return box;
           },
         },
-        xAxis: {
-          data: categories.map(categoryName),
-          // Mostra o nome de todos os canais se forem poucos; com muitos, o ECharts espaça sozinho.
-          ...(kind === "bar" && {
-            axisLabel: {
-              interval: categories.length <= MAX_ALL_LABELS ? 0 : "auto",
-              // Em tela estreita cada nome ganha só a sua fatia do eixo; senão ficam colados.
-              width: Math.max(
-                40,
-                Math.min(
-                  90,
-                  Math.floor(
-                    container.clientWidth / Math.max(categories.length, 1),
-                  ) - 8,
-                ),
-              ),
-            },
-          }),
-        },
+        xAxis: xAxisFor(categories),
         series: [
           { data: values },
           { data: goal === null ? [] : categories.map(() => goal) },
         ],
+      });
+    },
+    setCompare(categories, current, previous) {
+      chart.setOption({
+        tooltip: {
+          formatter: (params: unknown) => {
+            const [point] = params as { dataIndex: number }[];
+            const category = categories[point?.dataIndex];
+            if (category === undefined) return "";
+            const box = el("div", "");
+            box.append(
+              el("div", "", categoryName(category)),
+              el(
+                "div",
+                "font-semibold",
+                `Atual: ${money(current[point.dataIndex])}`,
+              ),
+              el("div", "", `Anterior: ${money(previous[point.dataIndex])}`),
+            );
+            return box;
+          },
+        },
+        xAxis: xAxisFor(categories),
+        series: [{ data: current }, { data: previous }],
       });
     },
     dispose() {
@@ -165,3 +208,9 @@ export const monthChart = (container: HTMLElement) =>
   create(container, "bar", monthLabel);
 export const barChart = (container: HTMLElement) =>
   create(container, "bar", (name) => name);
+
+// Comparação: dia 1, dia 2... de cada período (linha) e canais lado a lado (barras).
+export const compareLineChart = (container: HTMLElement) =>
+  create(container, "line", (day) => `Dia ${day}`, true);
+export const compareBarChart = (container: HTMLElement) =>
+  create(container, "bar", (name) => name, true);
