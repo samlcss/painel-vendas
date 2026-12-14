@@ -1,9 +1,10 @@
-import { byMonth, segmentsOf } from "../calculos/metas.ts";
+import { byMonth, segmentsOf, topSegments } from "../calculos/metas.ts";
 import {
   byChannel,
   byDay,
   distinctValues,
   filterByPeriod,
+  limitChannels,
   matchingValues,
   prepareSales,
   totals,
@@ -26,6 +27,12 @@ import {
 import { createGoalsForm, renderProgress } from "./metas-tela.ts";
 import { loadCancelled, saveCancelled } from "./opcoes.ts";
 import { dataTable } from "./tabela.ts";
+
+// Limites só da tela (os totais e as somas nunca são cortados).
+const CHANNELS_SHOWN = 10; // mais que isso fica ilegível, principalmente no celular
+const MAX_CHANNELS_OK = 50; // acima disso é provável que a coluna Canal esteja errada
+const MAX_SEGMENTS = 50;
+const SEGMENTS_SHOWN = 10;
 
 let charts: Chart[] = [];
 
@@ -179,8 +186,20 @@ export function showDashboard(
   chartsRow.append(dayBox.box, channelBox.box, monthBox.box);
 
   // --- Metas (digitadas; ficam no navegador) e meta x realizado ---
-  const segments = segmentsOf(prepared.sales);
-  const goalsForm = createGoalsForm(signature, segments, () => render());
+  const allSegments = segmentsOf(prepared.sales);
+  // Segmentos demais quase sempre querem dizer coluna errada: mostra só os maiores e avisa.
+  const tooMany = allSegments.length > MAX_SEGMENTS;
+  const segments = tooMany
+    ? topSegments(prepared.sales, SEGMENTS_SHOWN)
+    : allSegments;
+  const goalsForm = createGoalsForm(
+    signature,
+    segments,
+    () => render(),
+    tooMany
+      ? `O arquivo tem ${allSegments.length.toLocaleString("pt-BR")} segmentos diferentes. Mostro só os ${SEGMENTS_SHOWN} de maior venda. Confira se a coluna Segmento está certa (use "Refazer o mapeamento").`
+      : undefined,
+  );
   const progressBox = el(
     "div",
     "mt-4 rounded-lg border border-muted/30 bg-surface p-4",
@@ -255,10 +274,19 @@ export function showDashboard(
       ),
     );
     const channels = byChannel(sales);
+    const shown = limitChannels(channels, CHANNELS_SHOWN);
     channelChart.setData(
-      channels.map((c) => c.channel),
-      channels.map((c) => c.total),
+      shown.items.map((c) => c.channel),
+      shown.items.map((c) => c.total),
     );
+    channelBox.caption.textContent =
+      shown.hidden === 0
+        ? ""
+        : `Mostrando os ${CHANNELS_SHOWN} maiores de ${channels.length.toLocaleString("pt-BR")} canais; o resto está em Outros.${
+            channels.length > MAX_CHANNELS_OK
+              ? ' Confira se a coluna Canal está certa (use "Refazer o mapeamento").'
+              : ""
+          }`;
     // Texto para leitor de tela; os números completos estão nas tabelas abaixo de cada gráfico.
     const num = (n: number) => n.toLocaleString("pt-BR");
     dayTable.update(
@@ -297,7 +325,7 @@ export function showDashboard(
         channels.length === 0
           ? ["sem vendas no período"]
           : [
-              `${channels.length} canais`,
+              `${channels.length} canais${shown.hidden > 0 ? ` (gráfico mostra os ${CHANNELS_SHOWN} maiores)` : ""}`,
               `maior canal ${channels[0].channel}, ${money(channels[0].total)}`,
             ],
       ),

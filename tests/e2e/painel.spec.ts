@@ -290,3 +290,109 @@ test("dentro do painel dá para usar só o teclado (checkbox, datas, metas)", as
     .evaluate((node) => getComputedStyle(node).outlineStyle);
   expect(outline).not.toBe("none");
 });
+
+test.describe("coluna errada (canal ou segmento com valores demais)", () => {
+  // 600 canais diferentes, 1 linha cada, R$ 10,00 por linha: total R$ 6.000,00
+  const manyChannels = [
+    "data;canal;valor",
+    ...Array.from(
+      { length: 600 },
+      (_, i) => `05/12/2026;cliente ${i + 1};10,00`,
+    ),
+    "",
+  ].join("\r\n");
+
+  test("gráfico mostra os 10 maiores e avisa; a tabela tem no máximo 500 linhas; o total não muda", async ({
+    page,
+  }) => {
+    await drop(page, manyChannels);
+    await confirmMapping(page);
+    await expect(card(page, "Faturamento")).toHaveText(/^R\$\s6\.000,00$/);
+    await expect(
+      page
+        .locator("#dashboard")
+        .getByText(/Mostrando os 10 maiores de 600 canais/),
+    ).toBeVisible();
+    await expect(
+      page
+        .locator("#dashboard")
+        .getByText(/Confira se a coluna Canal está certa/),
+    ).toBeVisible();
+
+    await page.getByText("Ver os dados do gráfico").nth(1).click();
+    const table = page.getByRole("table", { name: "Faturamento por canal" });
+    await expect(table.getByRole("row")).toHaveCount(501); // cabeçalho + 500
+    await expect(
+      page.locator("#dashboard").getByText("Mostrando 500 de 600 linhas."),
+    ).toBeVisible();
+  });
+
+  test("poucos canais além do limite: aviso sem o alerta de coluna errada", async ({
+    page,
+  }) => {
+    const twelve = [
+      "data;canal;valor",
+      ...Array.from(
+        { length: 12 },
+        (_, i) => `05/12/2026;canal ${i + 1};10,00`,
+      ),
+      "",
+    ].join("\r\n");
+    await drop(page, twelve);
+    await confirmMapping(page);
+    await expect(
+      page
+        .locator("#dashboard")
+        .getByText(/Mostrando os 10 maiores de 12 canais/),
+    ).toBeVisible();
+    await expect(
+      page.locator("#dashboard").getByText(/Confira se a coluna Canal/),
+    ).toHaveCount(0);
+  });
+
+  test("segmentos demais: só os 10 maiores nas metas, com aviso", async ({
+    page,
+  }) => {
+    const rows = Array.from(
+      { length: 60 },
+      (_, i) => `05/12/2026;LOJA;seg ${i + 1};${i + 1},00`,
+    );
+    await drop(page, ["data;canal;segmento;valor", ...rows, ""].join("\r\n"));
+    await confirmMapping(page);
+    await expect(page.getByLabel(/^Meta mensal/)).toHaveCount(11); // loja toda + 10
+    await expect(
+      page.locator("#dashboard").getByText(/60 segmentos diferentes/),
+    ).toBeVisible();
+    await expect(
+      page.getByLabel("Meta mensal — seg 60", { exact: true }),
+    ).toBeVisible(); // o de maior venda está lá
+    await expect(
+      page.getByLabel("Meta mensal — seg 1", { exact: true }),
+    ).toHaveCount(0);
+  });
+
+  test("100 mil canais diferentes: o painel abre sem travar", async ({
+    page,
+  }) => {
+    const content = [
+      "data;canal;valor",
+      ...Array.from(
+        { length: 100_000 },
+        (_, i) => `05/12/2026;cliente ${i};1,00`,
+      ),
+      "",
+    ].join("\r\n");
+    await drop(page, content);
+    const started = Date.now();
+    await confirmMapping(page);
+    await expect(card(page, "Faturamento")).toHaveText(/^R\$\s100\.000,00$/, {
+      timeout: 15_000,
+    });
+    expect(Date.now() - started).toBeLessThan(5000);
+    // Ainda responde: abre a tabela (limitada) sem travar.
+    await page.getByText("Ver os dados do gráfico").nth(1).click();
+    await expect(
+      page.getByText("Mostrando 500 de 100.000 linhas."),
+    ).toBeVisible({ timeout: 3000 });
+  });
+});

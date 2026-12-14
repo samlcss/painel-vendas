@@ -103,6 +103,7 @@ Abaixo dos cartões, a caixa **Metas** tem campos para digitar a **meta diária*
 - **Contraste:** as cores de `src/config.ts` têm um teste que exige contraste mínimo 4,5 : 1 (WCAG AA) em cada par de texto e fundo usado.
 - **Verificação automática:** o teste `tests/e2e/acessibilidade.spec.ts` roda o [axe](https://github.com/dequelabs/axe-core-npm) (regras WCAG 2.1 AA) na tela inicial, no erro, no mapeamento e no painel, no computador e no celular. Ele não substitui testar com leitor de tela de verdade.
 - **Mensagens de erro:** todas dizem o que houve e o que fazer.
+- **Coluna errada (valores demais):** se a coluna de Canal ou de Segmento tiver valores demais (por exemplo, clientes no lugar de canais), a tela não trava: o gráfico de canais mostra os 10 maiores e uma barra "Outros (N canais)", a tabela mostra no máximo 500 linhas, e a caixa de Metas mostra só os 10 segmentos de maior venda (se houver mais de 50). Sempre com um aviso para conferir a coluna. Os totais e as somas nunca são cortados.
 
 ## Tecnologias
 

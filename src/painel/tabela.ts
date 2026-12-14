@@ -2,6 +2,8 @@ import { el } from "../dom.ts";
 
 // Os mesmos números do gráfico, em tabela: serve a quem usa só o teclado ou um leitor de tela
 // (o tooltip do gráfico só abre com o mouse). Só monta as linhas quando a pessoa abre.
+const MAX_ROWS = 500; // abrir uma tabela com 100 mil linhas travaria a página
+
 export function dataTable(
   title: string,
   headers: string[],
@@ -33,12 +35,16 @@ export function dataTable(
   scroll.setAttribute("role", "region");
   scroll.setAttribute("aria-label", `Tabela: ${title}`);
   scroll.append(table);
-  box.append(summary, scroll);
+  const note = el("p", "mt-1 text-sm text-muted");
+  note.hidden = true;
+  box.append(summary, scroll, note);
 
   let latest: string[][] = [];
   const fill = () => {
+    note.hidden = latest.length <= MAX_ROWS;
+    note.textContent = `Mostrando ${MAX_ROWS} de ${latest.length.toLocaleString("pt-BR")} linhas.`;
     body.replaceChildren(
-      ...latest.map((cells) => {
+      ...latest.slice(0, MAX_ROWS).map((cells) => {
         const tr = el("tr", "");
         for (const cell of cells)
           tr.append(el("td", "border-b border-muted/10 py-1 pr-4", cell)); // textContent: pode vir do CSV

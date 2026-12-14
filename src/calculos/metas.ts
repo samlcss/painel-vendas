@@ -65,3 +65,22 @@ export function progress(
     remaining: Math.max(0, toReais((goal - realized) * 100)),
   };
 }
+
+// Os `max` segmentos de maior venda. Serve quando há segmentos demais (coluna provavelmente errada).
+export function topSegments(
+  lines: SaleLine[],
+  max: number,
+): { key: string; label: string }[] {
+  const found = new Map<string, { label: string; cents: number }>();
+  for (const { segment, cents } of lines) {
+    const key = normalizeName(segment);
+    if (key === "") continue;
+    const entry = found.get(key);
+    if (entry) entry.cents += cents;
+    else found.set(key, { label: segment, cents });
+  }
+  return [...found]
+    .sort((a, b) => b[1].cents - a[1].cents)
+    .slice(0, max)
+    .map(([key, { label }]) => ({ key, label }));
+}

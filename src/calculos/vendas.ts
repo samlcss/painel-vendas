@@ -183,3 +183,24 @@ export function filterByPeriod(
       (from === "" || line.day >= from) && (to === "" || line.day <= to),
   );
 }
+
+// Para o gráfico: os `max` maiores (a lista já vem do maior para o menor) e o resto somado numa
+// barra "Outros (N canais)" sempre por último. Só afeta o que se desenha: os totais não mudam.
+export function limitChannels<T extends { channel: string; total: number }>(
+  list: T[],
+  max: number,
+): { items: { channel: string; total: number }[]; hidden: number } {
+  if (list.length <= max) return { items: list, hidden: 0 };
+  const rest = list.slice(max);
+  const cents = rest.reduce(
+    (sum, item) => sum + Math.round(item.total * 100),
+    0,
+  );
+  return {
+    items: [
+      ...list.slice(0, max),
+      { channel: `Outros (${rest.length} canais)`, total: toReais(cents) },
+    ],
+    hidden: rest.length,
+  };
+}
