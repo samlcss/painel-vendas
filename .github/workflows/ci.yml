@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+  # Botão "Run workflow" na aba Actions, para publicar de novo sem merge.
+  workflow_dispatch:
 
 permissions:
   contents: read
