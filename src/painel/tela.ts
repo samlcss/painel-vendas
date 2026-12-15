@@ -12,15 +12,14 @@ import {
 import { colors, labels } from "../config.ts";
 import { byId, el } from "../dom.ts";
 import type { ReadResult } from "../leitura/ler.ts";
-import { dateRange } from "../leitura/periodo.ts";
-import { parseDateBR } from "../leitura/valores.ts";
+import { dateRange, isoDay } from "../leitura/periodo.ts";
 import type { Mapping } from "../mapeamento/campos.ts";
 import { normalizeName } from "../mapeamento/sugerir.ts";
 import { type Expansion, openExpanded } from "./ampliar.ts";
+import { createCompare } from "./comparar-tela.ts";
 import { composeImage, downloadPng } from "./exportar.ts";
 import {
   barChart,
-  type Chart,
   lineChart,
   money,
   monthChart,
@@ -37,7 +36,7 @@ const MAX_CHANNELS_OK = 50; // acima disso é provável que a coluna Canal estej
 const MAX_SEGMENTS = 50;
 const SEGMENTS_SHOWN = 10;
 
-let charts: Chart[] = [];
+let charts: { dispose(): void }[] = [];
 
 // Descarta os gráficos (e seus observadores) e esconde o painel.
 export function hideDashboard(): void {
@@ -45,9 +44,6 @@ export function hideDashboard(): void {
   charts = [];
   byId("dashboard").hidden = true;
 }
-
-const isoDay = (br: string) =>
-  parseDateBR(br)?.toISOString().slice(0, 10) ?? "";
 
 // Rótulo e valor, nesta ordem (os testes e leitores de tela leem "Pedidos" e depois o número).
 function stat(
@@ -154,6 +150,13 @@ export function showDashboard(
       rentalTypes: [],
     });
   }
+
+  // --- Comparar com outro arquivo (o período anterior) ---
+  const compare = createCompare({
+    signature,
+    mapping,
+    cancelled: () => [...cancelled],
+  });
 
   // --- Período (de/até) ---
   const range = dateRange(result.rows, mapping.date ?? 0);
@@ -276,6 +279,7 @@ export function showDashboard(
   const pngButton = el("button", buttonClass, "Baixar imagem (PNG)");
   pngButton.type = "button";
   pngButton.addEventListener("click", () => {
+    const extra = compare.exportInfo();
     const canvas = composeImage(
       {
         title: labels.title,
@@ -299,10 +303,13 @@ export function showDashboard(
           { title: labels.charts.byDay, area: dayBox.area },
           { title: labels.charts.byChannel, area: channelBox.area },
           { title: labels.charts.byMonth, area: monthBox.area },
-        ].flatMap(({ title, area }) => {
-          const canvas = area.querySelector("canvas");
-          return canvas ? [{ title, canvas }] : [];
-        }),
+        ]
+          .flatMap(({ title, area }) => {
+            const canvas = area.querySelector("canvas");
+            return canvas ? [{ title, canvas }] : [];
+          })
+          .concat(extra?.charts ?? []),
+        extraLines: extra?.lines ?? [],
       },
       colors,
     );
@@ -314,12 +321,12 @@ export function showDashboard(
   pdfButton.addEventListener("click", () => window.print());
   exportBar.append(pngButton, pdfButton);
 
-  root.replaceChildren(title, hero, filters, lower, exportBar);
+  root.replaceChildren(title, hero, compare.box, filters, lower, exportBar);
   root.hidden = false; // antes de criar os gráficos: eles medem o tamanho da caixa
   const dayChart = lineChart(dayBox.area);
   const channelChart = barChart(channelBox.area);
   const monthlyChart = monthChart(monthBox.area);
-  charts = [dayChart, channelChart, monthlyChart];
+  charts = [dayChart, channelChart, monthlyChart, compare];
 
   function describe(title: string, parts: string[]): string {
     return [title, ...parts].join(". ");
@@ -339,6 +346,11 @@ export function showDashboard(
     }
     if (invalid) return;
     const sales = filterByPeriod(prepared.sales, from.value, to.value);
+    // Dia 1 da comparação: o "De" do filtro ou, sem ele, a primeira data do arquivo (cancelados contam).
+    compare.update(
+      sales,
+      from.value || (range ? isoDay(range.from) : undefined),
+    );
     const sum = totals(sales);
     revenue.value.textContent = money(sum.total);
 

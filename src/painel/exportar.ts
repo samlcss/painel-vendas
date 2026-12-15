@@ -5,6 +5,7 @@ export interface ExportData {
   period: string;
   stats: { label: string; value: string; big?: boolean }[];
   charts: { title: string; canvas: HTMLCanvasElement }[];
+  extraLines?: string[]; // linhas de texto sob os números (ex.: comparação)
 }
 
 const WIDTH = 1200; // largura em pixels de tela; o arquivo sai com o dobro (nítido)
@@ -19,25 +20,27 @@ export function composeImage(
   colors: Palette,
 ): HTMLCanvasElement {
   const inner = WIDTH - PAD * 2;
-  // O primeiro gráfico ocupa a largura toda; os outros dividem uma fila (sem esticar demais).
+  // O primeiro gráfico ocupa a largura toda; os outros ficam em filas de dois (sem esticar demais).
   const GAP = 24;
-  const [first, ...rest] = data.charts;
-  const colWidth =
-    rest.length === 0 ? 0 : (inner - GAP * (rest.length - 1)) / rest.length;
+  const LINE = 24; // altura de cada linha de texto extra
+  const extra = data.extraLines ?? [];
+  const [first, ...others] = data.charts;
+  const rows: ExportData["charts"][] = [];
+  for (let i = 0; i < others.length; i += 2) rows.push(others.slice(i, i + 2));
+  const colWidth = (inner - GAP) / 2;
   const scaledHeight = (c: HTMLCanvasElement, width: number) =>
     c.width === 0 ? 0 : Math.round((c.height / c.width) * width);
   const firstHeight = first ? scaledHeight(first.canvas, inner) : 0;
-  const restHeight = Math.max(
-    0,
-    ...rest.map((c) => scaledHeight(c.canvas, colWidth)),
+  const rowHeights = rows.map((row) =>
+    Math.max(0, ...row.map((c) => scaledHeight(c.canvas, colWidth))),
   );
-  const statsHeight = 150;
+  const statsHeight = 150 + (extra.length > 0 ? 12 + extra.length * LINE : 0);
   const height =
     PAD +
     70 + // título e período
     statsHeight +
     (first ? 44 + firstHeight + 24 : 0) +
-    (rest.length > 0 ? 44 + restHeight + 24 : 0) +
+    rowHeights.reduce((sum, h) => sum + 44 + h + 24, 0) +
     PAD / 2;
 
   const canvas = document.createElement("canvas");
@@ -71,6 +74,11 @@ export function composeImage(
     ctx.fillText(stat.value, x, y + 26);
     x += Math.max(ctx.measureText(stat.value).width, 140) + 56;
   }
+  ctx.fillStyle = colors.foreground;
+  ctx.font = `400 15px ${FONT}`;
+  extra.forEach((text, i) => {
+    ctx.fillText(text, PAD, y + 112 + i * LINE);
+  });
   y += statsHeight;
 
   const drawChart = (
@@ -81,7 +89,7 @@ export function composeImage(
   ) => {
     ctx.fillStyle = colors.foreground;
     ctx.font = `600 20px ${FONT}`;
-    ctx.fillText(chart.title, x, y);
+    ctx.fillText(chart.title, x, y, width); // maxWidth: título comprido se ajusta à coluna
     ctx.fillStyle = colors.surface;
     ctx.fillRect(x, y + 44, width, chartHeight);
     ctx.drawImage(
@@ -96,8 +104,11 @@ export function composeImage(
     drawChart(first, PAD, inner, firstHeight);
     y += 44 + firstHeight + 24;
   }
-  rest.forEach((chart, i) => {
-    drawChart(chart, PAD + i * (colWidth + GAP), colWidth, restHeight);
+  rows.forEach((row, r) => {
+    row.forEach((chart, i) => {
+      drawChart(chart, PAD + i * (colWidth + GAP), colWidth, rowHeights[r]);
+    });
+    y += 44 + rowHeights[r] + 24;
   });
   return canvas;
 }
