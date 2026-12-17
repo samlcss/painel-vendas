@@ -3,7 +3,7 @@
 Solte o CSV de vendas de uma loja e veja um painel com gráficos.
 Tudo roda no navegador: **os dados nunca saem do seu computador**.
 
-> Em construção. Etapa atual: **6 — Acabamento** (ver `CLAUDE.md`, seção 8).
+> Etapas **0 a 9** concluídas (ver `CLAUDE.md`, seção 8). Última: **9 — Comparar dois arquivos**.
 
 ## Como rodar
 
