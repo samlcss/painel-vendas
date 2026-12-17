@@ -40,7 +40,7 @@ Solte um CSV na caixa (ou clique para escolher). O site lê o arquivo num Web Wo
 | Codificação | UTF-8 em modo estrito; se falhar, Windows-1252. O BOM é removido. |
 | Separador | `;`, `,`, tabulação ou `|`, detectado pelo conteúdo. Linhas de título não atrapalham. |
 | Lixo | Linhas de título antes do cabeçalho, linha de "Total" e linhas com número de colunas errado são ignoradas e listadas. |
-| Números e datas | `1.249,90` e `1249.90`; `dd/mm/aaaa` (com ou sem hora). Nunca `mm/dd`. |
+| Números e datas | `1.249,90` e `1249.90`; `dd/mm/aaaa` e `aaaa-mm-dd` (com ou sem hora). Nunca `mm/dd`. |
 | Texto do CSV | Sempre entra na tela com `textContent`, nunca como HTML. |
 
 O código fica em `src/leitura/`. As leituras de números e datas (`valores.ts`) servem ao mapeamento e aos cálculos da etapa 3.

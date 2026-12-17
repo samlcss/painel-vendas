@@ -27,16 +27,24 @@ export function parseNumberBR(raw: string): number | null {
   return match[1] === "-" ? -value : value;
 }
 
-const DATE =
-  /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+const TIME = String.raw`(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?`;
+const DATE_BR = new RegExp(String.raw`^(\d{1,2})\/(\d{1,2})\/(\d{4})${TIME}$`);
+// Formato ISO, comum em sistemas e exportações: o ano vem primeiro, então não há confusão com mm/dd.
+const DATE_ISO = new RegExp(String.raw`^(\d{4})-(\d{1,2})-(\d{1,2})${TIME}$`);
 
-// "dd/mm/aaaa" ou "dd/mm/aaaa hh:mm" (nunca mm/dd). Devolve a data em UTC, ou null se for inválida.
+// "dd/mm/aaaa" (nunca mm/dd) ou "aaaa-mm-dd", com ou sem "hh:mm". Devolve a data em UTC, ou null se for inválida.
 export function parseDateBR(raw: string): Date | null {
-  const match = DATE.exec(raw.trim());
+  const text = raw.trim();
+  const br = DATE_BR.exec(text);
+  const match = br ?? DATE_ISO.exec(text);
   if (!match) return null;
-  const [day, month, year, hour, minute, second] = match
+  const parts = match
     .slice(1)
     .map((part) => (part === undefined ? 0 : Number(part)));
+  const [day, month, year] = br
+    ? [parts[0], parts[1], parts[2]]
+    : [parts[2], parts[1], parts[0]];
+  const [hour, minute, second] = parts.slice(3);
   const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
   // O JavaScript "corrige" datas impossíveis (31/02 vira 03/03): aqui elas são recusadas.
   const valid =

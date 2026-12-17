@@ -70,7 +70,7 @@ data;pedido;cliente;canal;tipo;segmento;quantidade;valor_total;status
 
 - Separador `;` ou `,` (detectar sozinho).
 - Números no formato brasileiro: `1.249,90`. Também aceite `1249.90`.
-- Datas `dd/mm/aaaa` (também `dd/mm/aaaa hh:mm`).
+- Datas `dd/mm/aaaa` (também `dd/mm/aaaa hh:mm`) e `aaaa-mm-dd` (ISO, comum em exportações de sistemas).
 - Codificação **UTF-8** ou **Windows-1252**. Tente UTF-8 em modo estrito (`TextDecoder('utf-8', { fatal: true })`). Se falhar, use `windows-1252`.
 - BOM no começo do arquivo.
 - Linhas de título antes do cabeçalho e linha de "Total" no fim: ignore.

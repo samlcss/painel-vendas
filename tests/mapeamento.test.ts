@@ -239,7 +239,7 @@ describe("validateMapping", () => {
 
   it("recusa coluna de data que não tem datas", () => {
     expect(validateMapping({ ...good, date: 3 }, header, rows)).toBe(
-      'Na coluna "cliente" só 0% dos valores parecem datas (dd/mm/aaaa). Confira se é a coluna de Data.',
+      'Na coluna "cliente" só 0% dos valores parecem datas (dd/mm/aaaa ou aaaa-mm-dd). Confira se é a coluna de Data.',
     );
   });
 

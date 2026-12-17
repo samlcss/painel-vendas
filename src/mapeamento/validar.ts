@@ -5,7 +5,7 @@ const SAMPLE = 200;
 const MIN_VALID = 0.5;
 
 const CHECKS = [
-  { key: "date", parse: parseDateBR, what: "datas (dd/mm/aaaa)" },
+  { key: "date", parse: parseDateBR, what: "datas (dd/mm/aaaa ou aaaa-mm-dd)" },
   { key: "value", parse: parseNumberBR, what: "números" },
 ] as const;
 
