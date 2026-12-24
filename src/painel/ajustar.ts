@@ -15,6 +15,7 @@ export interface AdjustActions {
   onRole: (column: number, role: Role) => void;
   onSheet: (sheet: string) => void;
   onSales: (() => void) | null; // null: a planilha não parece ser de vendas
+  ai: HTMLElement; // "Montar com IA" (ia-tela.ts)
 }
 
 const FIELD = "rounded-lg border border-border bg-surface px-2 py-1.5";
@@ -96,7 +97,7 @@ export function renderAdjust(
     grid.append(field);
   }
   fields.append(grid);
-  content.append(fields, readingDetails(result).box);
+  content.append(fields, actions.ai, readingDetails(result).box);
   box.append(content);
 
   const root = byId("summary");

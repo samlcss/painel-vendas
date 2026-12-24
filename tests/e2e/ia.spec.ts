@@ -1,0 +1,240 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, type Route, test } from "@playwright/test";
+
+// A Anthropic é simulada: nenhum teste gasta dinheiro nem usa chave de verdade.
+const API = "https://api.anthropic.com/**";
+const KEY = "sk-ant-teste-falso";
+const CSV = [
+  "data;cidade;canal;valor;nota_cliente",
+  "05/12/2026;Recife;LOJA;100,00;5",
+  "06/12/2026;Recife;SITE;50,00;4",
+  "07/12/2026;Natal;LOJA;30,00;3",
+].join("\r\n");
+const NOTE = { kind: "avg", column: 4 };
+const PLAN = {
+  cards: [NOTE, { kind: "sum", column: 3 }],
+  charts: [{ kind: "bar", by: 1, metric: NOTE }],
+};
+
+const reply = (route: Route, status: number, body: unknown) =>
+  route.fulfill({
+    status,
+    headers: { "access-control-allow-origin": "*", "x-should-retry": "false" },
+    json: body,
+  });
+const message = (plan: unknown, stop_reason = "end_turn") => ({
+  id: "msg_1",
+  type: "message",
+  role: "assistant",
+  model: "claude-opus-5-6",
+  content: [
+    { type: "thinking", thinking: "", signature: "x" },
+    { type: "text", text: JSON.stringify(plan) },
+  ],
+  stop_reason,
+  usage: { input_tokens: 1, output_tokens: 1 },
+});
+const failure = (type: string, text: string) => ({
+  type: "error",
+  error: { type, message: text },
+});
+
+const drop = (page: Page, content = CSV, name = "vendas.csv") =>
+  page.locator("#file-input").setInputFiles({
+    name,
+    mimeType: "text/csv",
+    buffer: Buffer.from(content),
+  });
+const send = (page: Page) =>
+  page.getByRole("button", { name: "Enviar e montar com IA" });
+const titles = (page: Page) =>
+  page.locator("#dashboard h3").filter({ hasNotText: "Destaques" });
+const AUTOMATIC = "Valor total por dia";
+async function openAi(page: Page, key = KEY) {
+  await page.getByText("Ajustar", { exact: true }).click();
+  await page.getByText("Montar com IA (opcional)").click();
+  await page.getByLabel("Sua chave da Anthropic").fill(key);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await drop(page);
+});
+
+test("só envia depois do clique, e só o texto que está na tela", async ({
+  page,
+}) => {
+  const requests: { body: string; key?: string }[] = [];
+  await page.route(API, async (route) => {
+    const request = route.request();
+    requests.push({
+      body: request.postData() ?? "",
+      key: request.headers().authorization,
+    });
+    await reply(route, 200, message(PLAN));
+  });
+  await openAi(page);
+  const shown = await page
+    .getByRole("region", { name: "O que será enviado" })
+    .textContent();
+  expect(requests).toEqual([]);
+
+  await send(page).click();
+  await expect(titles(page).first()).toHaveText(
+    "Média de nota cliente por cidade",
+  );
+  await expect(page.getByText("Painel montado pela IA.")).toBeVisible();
+  await expect(page.locator("#dashboard-title")).toBeFocused();
+  // Conferido à mão: (5 + 4 + 3) / 3 = 4.
+  await expect(
+    page.locator('#dashboard p:text-is("Média de nota cliente") + p'),
+  ).toHaveText("4");
+
+  expect(requests).toHaveLength(1);
+  expect(requests[0].key).toBe(`Bearer ${KEY}`);
+  const body = JSON.parse(requests[0].body);
+  expect(body.messages).toEqual([{ role: "user", content: shown }]);
+  for (const value of ["Recife", "Natal", "LOJA", "SITE", "100", "05/12"])
+    expect(requests[0].body).not.toContain(value);
+
+  // A chave não fica guardada em lugar nenhum.
+  expect(
+    await page.evaluate(() =>
+      JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    ),
+  ).not.toContain("sk-ant");
+
+  await page
+    .getByRole("button", { name: "Voltar ao painel automático" })
+    .click();
+  await expect(titles(page).first()).toHaveText(AUTOMATIC);
+  await expect(page.getByText("Painel montado pela IA.")).toBeHidden();
+
+  await page.reload();
+  await drop(page);
+  await openAi(page, "");
+  await expect(page.getByLabel("Sua chave da Anthropic")).toHaveValue("");
+});
+
+for (const [name, status, body, text] of [
+  [
+    "chave errada",
+    401,
+    failure("authentication_error", "invalid x-api-key"),
+    "não aceitou essa chave",
+  ],
+  [
+    "sem crédito",
+    400,
+    failure("invalid_request_error", "Your credit balance is too low"),
+    "Your credit balance is too low",
+  ],
+  [
+    "limite de uso",
+    429,
+    failure("rate_limit_error", "slow down"),
+    "Espere um minuto",
+  ],
+  [
+    "serviço fora do ar",
+    529,
+    failure("overloaded_error", "Overloaded"),
+    "está com problema agora",
+  ],
+  [
+    "resposta recusada",
+    200,
+    message(PLAN, "refusal"),
+    "não conseguiu montar um painel",
+  ],
+  [
+    "plano que não serve",
+    200,
+    message({ cards: [], charts: [] }),
+    "não serve para esta planilha",
+  ],
+] as const)
+  test(`${name}: explica e mantém o painel`, async ({ page }) => {
+    await page.route(API, (route) => reply(route, status, body));
+    await openAi(page);
+    await send(page).click();
+    await expect(page.getByRole("alert").filter({ hasText: text })).toHaveText(
+      /O painel continua como estava\.$/,
+    );
+    await expect(titles(page).first()).toHaveText(AUTOMATIC);
+    await expect(send(page)).toBeEnabled();
+  });
+
+test("sem internet: explica e mantém o painel", async ({ page }) => {
+  await page.route(API, (route) => route.abort());
+  await openAi(page);
+  await send(page).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Confira a internet" }),
+  ).toBeVisible();
+  await expect(titles(page).first()).toHaveText(AUTOMATIC);
+});
+
+for (const [name, leave, check] of [
+  [
+    "outro arquivo",
+    (page: Page) => drop(page, "produto;estoque\r\nA;1\r\nB;2", "outro.csv"),
+    (page: Page) =>
+      expect(titles(page).first()).toHaveText("Total de estoque por produto"),
+  ],
+  [
+    "o painel de vendas",
+    (page: Page) =>
+      page.getByRole("button", { name: "Abrir o painel de vendas" }).click(),
+    (page: Page) => expect(page.locator("#mapping")).toBeVisible(),
+  ],
+] as const)
+  test(`resposta atrasada não troca ${name}`, async ({ page }) => {
+    let release = () => {};
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let done = false;
+    await page.route(API, async (route) => {
+      await wait;
+      await reply(route, 200, message(PLAN));
+      done = true;
+    });
+    await openAi(page);
+    const asked = page.waitForRequest(API);
+    await send(page).click();
+    await asked;
+    await leave(page);
+    await check(page);
+    release();
+    await expect.poll(() => done).toBe(true);
+    await page.waitForTimeout(300); // tempo para a resposta errada aparecer, se fosse aparecer
+    await check(page);
+    await expect(page.getByText("Painel montado pela IA.")).toHaveCount(0);
+  });
+
+test("mudar o papel de uma coluna mantém a chave e atualiza o texto enviado", async ({
+  page,
+}) => {
+  await openAi(page);
+  await page.getByLabel("Nota cliente").selectOption("text");
+  await page.getByText("Montar com IA (opcional)").click();
+  await expect(page.getByLabel("Sua chave da Anthropic")).toHaveValue(KEY);
+  await expect(
+    page.getByRole("region", { name: "O que será enviado" }),
+  ).toContainText('"nome":"Nota cliente","papel":"texto"');
+});
+
+test("acessível, e a CSP libera só a Anthropic", async ({ page }) => {
+  await openAi(page);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await expect(
+    page.locator('meta[http-equiv="Content-Security-Policy"]'),
+  ).toHaveAttribute(
+    "content",
+    /connect-src https:\/\/api\.anthropic\.com; object-src/,
+  );
+});

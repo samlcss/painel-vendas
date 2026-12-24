@@ -33,6 +33,7 @@ As etapas 10 e 11 da seção 8 descrevem a mudança.
 | Linguagem | **TypeScript** + **Vite**. Sem framework de interface (HTML + TS puro), a menos que o usuário peça. |
 | Leitura do CSV | **Papa Parse** (detecta separador, trata aspas, roda em Web Worker). |
 | Leitura do `.xlsx` | **read-excel-file** (roda no nosso Web Worker). **fflate** confere o tamanho descompactado antes de abrir. |
+| IA opcional | SDK oficial **@anthropic-ai/sdk**, baixado só por quem usa. Modelo em `src/plano/ia.ts`. |
 | Gráficos | **Apache ECharts** (grátis, linha, barras, rosca, responsivo). |
 | Estilo | **Tailwind CSS**, empacotado pelo Vite (nada de CDN). As cores ficam num só lugar e servem ao Tailwind e ao ECharts. |
 | Lint e formatação | **Biome** (uma ferramenta só, no lugar de ESLint + Prettier). |
@@ -139,7 +140,7 @@ O arquivo vem de fora. Trate como perigoso, mesmo sendo só texto.
 2. **Tipo real**: confira os primeiros bytes. Um CSV é texto: recuse binários e bytes nulos. Um `.xlsx` precisa ser ZIP: recuse se passar de 200 MB descompactado, antes de abrir.
 3. **Nunca use `innerHTML`** com conteúdo do CSV. Use `textContent`. Um nome de cliente pode conter `<script>`.
 4. **Nenhum dado sai do navegador**, fora o resumo das colunas na IA opcional (seção 1). Nada de analytics, fontes ou scripts de CDN externa. Tudo vem empacotado pelo Vite.
-5. **Content-Security-Policy** na página: `default-src 'self'`, sem `unsafe-eval`.
+5. **Content-Security-Policy** na página: `default-src 'self'`, sem `unsafe-eval`. O `connect-src` libera só `https://api.anthropic.com` (IA opcional).
 6. **Limites de leitura**: máximo de 200 colunas e 500 mil linhas. Acima disso, recuse com mensagem clara.
 7. **Se o sistema um dia gerar CSV** (exportar): escape células que começam com `=`, `+`, `-` ou `@` (injeção de fórmula).
 8. **Repositório público**: nunca commite CSV real. A pasta `amostras/` fica no `.gitignore`.

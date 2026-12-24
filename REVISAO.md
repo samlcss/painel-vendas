@@ -17,7 +17,7 @@ a menos que exista um problema grave. Nesse caso, explique o problema.
 ## O que verificar
 
 ### Privacidade e segurança (prioridade máxima)
-- Nenhum dado do CSV sai do navegador: nenhum `fetch`, `XMLHttpRequest`, `sendBeacon` ou imagem externa com dados.
+- Nenhum dado do CSV sai do navegador: nenhum `fetch`, `XMLHttpRequest`, `sendBeacon` ou imagem externa com dados. Exceção: o resumo das colunas, na IA opcional, depois do clique.
 - Nenhum script, fonte ou CSS de CDN externa. Nada de analytics.
 - Conteúdo do CSV nunca vai para `innerHTML`, `outerHTML`, `insertAdjacentHTML` ou atributos `on*`.
 - Content-Security-Policy presente e sem `unsafe-eval`.

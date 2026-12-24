@@ -17,12 +17,14 @@ import { showMapping } from "./mapeamento/tela.ts";
 import { renderAdjust } from "./painel/ajustar.ts";
 import { showGeneric } from "./painel/generico.ts";
 import { money } from "./painel/graficos.ts";
+import { aiSection } from "./painel/ia-tela.ts";
 import { loadCancelled } from "./painel/opcoes.ts";
 import { hideDashboard } from "./painel/pecas.ts";
 import { showDashboard } from "./painel/tela.ts";
 import { type Table, unpivotPeriods } from "./perfil/meses.ts";
 import { type Column, profileColumns, type Role } from "./perfil/perfil.ts";
-import { validatePlan } from "./plano/plano.ts";
+import { AiError, columnSummary, planFromAi } from "./plano/ia.ts";
+import { type DashboardPlan, validatePlan } from "./plano/plano.ts";
 import { planByRules } from "./plano/regras.ts";
 import { applyTheme, loadTheme, mountThemeControls } from "./tema.ts";
 
@@ -102,12 +104,12 @@ function showPanel(
   let columns = profileColumns(table.header, rows, overrides);
   // Um mês por coluna: abre em linhas. A decisão não depende do que a pessoa mudou em "Ajustar".
   if (!looksLikeSales) {
-    const opened = unpivotPeriods(
+    const months = unpivotPeriods(
       original,
       overrides.size > 0 ? profileColumns(result.header, rows) : columns,
     );
-    if (opened) {
-      table = opened;
+    if (months) {
+      table = months;
       columns = profileColumns(table.header, table.rows, overrides);
     }
   }
@@ -115,6 +117,17 @@ function showPanel(
     suggested.value === null
       ? ""
       : cancelledWarning(removed, columns[suggested.value]);
+  const opened = table !== original; // meses em colunas viraram linhas
+  const plan = validatePlan(planByRules(columns, table.rows), columns);
+  const draw = (chosen: DashboardPlan, note: string, focus: boolean) =>
+    showGeneric(
+      { ...result, ...table },
+      columns,
+      chosen,
+      note,
+      focus,
+      opened ? original : undefined,
+    );
   renderAdjust(
     result,
     columns,
@@ -123,18 +136,25 @@ function showPanel(
         showPanel(result, new Map(overrides).set(column, role), column),
       onSheet: openSheet,
       onSales: looksLikeSales ? () => openSales(result, suggested) : null,
+      ai: aiSection(
+        columnSummary(columns, opened ? null : rows.length),
+        (reply) => {
+          const chosen = planFromAi(reply, columns, !opened);
+          if (
+            chosen.cards.length === 0 ||
+            (chosen.charts.length === 0 && plan.charts.length > 0)
+          )
+            throw new AiError(
+              "A IA respondeu, mas o painel dela não serve para esta planilha. Tente de novo.",
+            );
+          draw(chosen, `Painel montado pela IA. ${warning}`.trim(), true);
+        },
+        () => draw(plan, warning, true),
+      ),
     },
     changed !== undefined,
   );
-  const plan = validatePlan(planByRules(columns, table.rows), columns);
-  showGeneric(
-    { ...result, ...table },
-    columns,
-    plan,
-    warning,
-    changed === undefined,
-    table === original ? undefined : original,
-  );
+  draw(plan, warning, changed === undefined);
   if (changed !== undefined) byId(`role-${changed}`).focus();
 }
 

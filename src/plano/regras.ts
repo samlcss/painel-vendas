@@ -34,7 +34,7 @@ function weight(column: Column): number {
   );
 }
 
-function monthsOrDays(days: string[]): "day" | "month" {
+export function monthsOrDays(days: string[]): "day" | "month" {
   let min = "9999";
   let max = "";
   for (const day of days) {

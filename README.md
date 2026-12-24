@@ -13,7 +13,7 @@ Tudo roda no navegador: **os dados nunca saem do seu computador**.
 
 A planilha precisa ter uma linha com os nomes das colunas. O limite é de 30 MB. O `.xls` antigo não abre: salve como `.xlsx` ou CSV.
 
-> Etapas **0 a 10** prontas (ver `CLAUDE.md`, seção 8). Próxima: IA opcional.
+> Etapas **0 a 11** prontas (ver `CLAUDE.md`, seção 8).
 
 ## Como rodar no computador
 
@@ -74,6 +74,23 @@ arquivo → leitura → perfil das colunas → plano → cálculos → tela
 - **Data de nascimento ou de admissão:** não vira gráfico de valor por mês. Serve só para contar pessoas.
 - **Hora do dia:** as horas ficam em ordem e juntas por hora cheia (10h15 e 10h45 são 10h).
 - **Separador decimal:** `1.249` pode ser mil ou 1,249. O site olha os outros valores da coluna, e depois os do arquivo, para decidir. Sem nenhuma pista, vale o formato brasileiro (mil).
+
+### IA opcional
+
+Em "Ajustar" → "Montar com IA (opcional)". O painel funciona inteiro sem ela.
+
+1. Confira o texto que será enviado. Ele aparece inteiro na tela.
+2. Cole a sua chave da Anthropic e clique em "Enviar e montar com IA".
+3. O painel muda. "Voltar ao painel automático" desfaz.
+
+- **O que vai:** nome, papel, quantidade de valores diferentes e de vazios de cada coluna, se é em reais, em % ou de tempo, e o número de linhas. **Nenhuma linha e nenhum valor da planilha.** A Anthropic pode guardar o pedido por 30 dias.
+- **A chave** fica só na memória da página e some ao fechar ou recarregar. O uso é cobrado na conta de quem é dono da chave.
+- **A resposta** é uma lista de colunas e contas, em formato fixo. Passa pela mesma validação das regras e por outras (sem gráfico repetido, sem somar preço ou nota). Nenhum texto da IA aparece na tela, e nada que ela manda é executado.
+- **Se falhar** (chave errada, sem crédito, sem internet), o painel continua como estava.
+- **Limite:** sem ver os valores, a IA escolhe melhor o que mostrar, mas não muda as contas nem filtra linhas.
+- Mudar o papel de uma coluna em "Ajustar" volta ao painel automático.
+
+O código fica em `src/plano/ia.ts` (pedido e validação) e `src/painel/ia-tela.ts` (tela).
 
 ### Leitura
 
@@ -180,12 +197,12 @@ Com o painel de vendas aberto, o bloco **"Comparar com outro arquivo"** aceita a
 
 ## Tecnologias
 
-TypeScript + Vite, Tailwind CSS, Papa Parse, read-excel-file e fflate (`.xlsx`), Apache ECharts, Biome, Vitest, Playwright (com axe para acessibilidade).
+TypeScript + Vite, Tailwind CSS, Papa Parse, read-excel-file e fflate (`.xlsx`), Apache ECharts, SDK da Anthropic (IA opcional), Biome, Vitest, Playwright (com axe para acessibilidade).
 Nomes e cores ficam só em `src/config.ts`.
 
 ## Segurança
 
-- A página tem CSP `default-src 'self'` e `connect-src 'none'`: não consegue enviar dados pela rede.
+- A página tem CSP `default-src 'self'`. O único endereço externo liberado é `https://api.anthropic.com`, usado só quando a pessoa clica para enviar à IA.
 - Nenhum script, fonte ou CSS de fora. Tudo é empacotado pelo Vite.
 - Nunca commite planilha real. A pasta `amostras/` está no `.gitignore`.
 
