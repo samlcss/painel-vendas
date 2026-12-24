@@ -7,7 +7,7 @@ Tudo roda no navegador: **os dados nunca saem do seu computador**.
 
 ## Como usar
 
-1. Solte a planilha na caixa (ou clique para escolher).
+1. Arraste a planilha para qualquer lugar do site (ou clique na caixa para escolher). Um aviso grande mostra quando pode soltar.
 2. O painel abre sozinho, sem perguntas.
 3. Para ver outra, clique em **Trocar planilha**. Para guardar, use **Baixar imagem (PNG)** ou **Salvar em PDF**.
 
@@ -153,7 +153,7 @@ Abaixo dos cartões, a caixa **Metas** tem campos para digitar a **meta diária*
 
 ### Visual
 
-- **Tela inicial:** título, frase de privacidade, três passos e um desenho acima da caixa de soltar. Depois que um arquivo abre, tudo isso some e a caixa vira uma faixa fina com o nome do arquivo.
+- **Tela inicial:** título, frase de privacidade, três passos e um desenho acima da caixa de soltar. Depois que um arquivo abre, tudo isso some e a caixa vira uma faixa com o nome do arquivo e o botão "Trocar planilha".
 - **Painel de vendas:** o faturamento é o destaque (número grande com o período); Pedidos e Ticket médio ficam ao lado; o gráfico por dia ocupa o topo. Filtros numa faixa só. "Detalhes da leitura" fica recolhido no fim.
 - **Modo noturno e paletas:** o botão "Modo noturno" e o seletor "Paleta" ficam no topo. Há duas paletas bem diferentes, "Azul e cinza" (grafite e azul) e "Pastel" (rosa e menta), cada uma com versão clara e escura. Sem escolha guardada, o site segue o modo do sistema. A escolha fica no `localStorage` (`painel-vendas:tema`). Todas as cores ficam em `src/config.ts` e têm teste de contraste (texto 4,5 : 1; barras e linhas 3 : 1).
 - **Fonte:** IBM Plex Sans, empacotada do npm (`@fontsource-variable/ibm-plex-sans`, licença OFL). Nada vem de CDN.

@@ -36,15 +36,18 @@ body[data-estado="inicio"] .when-file,
 body[data-estado="arquivo"] .when-start {
   display: none;
 }
-/* Com o painel aberto, a caixa vira uma faixa fina: nome do arquivo e "Trocar planilha". */
+/* Com o painel aberto, a caixa vira uma faixa: nome do arquivo e o botão "Trocar planilha". */
 body[data-estado="arquivo"] #drop-zone {
   flex-direction: row;
   justify-content: space-between;
   gap: 1rem;
   margin-top: 0;
-  padding: 0.5rem 1rem;
-  border-width: 1px;
-  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+}
+/* Lendo ou com erro, não há planilha aberta: fica só o botão. */
+.opened:has(#file-name:empty) {
+  display: none;
 }
 body[data-estado="arquivo"] main {
   padding-top: 1.25rem;

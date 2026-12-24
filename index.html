@@ -62,11 +62,27 @@
 
       <label
         id="drop-zone"
-        class="mt-8 flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-muted bg-surface p-10 text-center transition-colors motion-reduce:transition-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary data-dragging:border-primary data-dragging:bg-tint"
+        class="mt-8 flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-muted bg-surface p-10 text-center transition-colors motion-reduce:transition-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary in-data-dragging:border-primary in-data-dragging:bg-tint"
       >
         <span class="when-start pointer-events-none text-lg font-medium">Arraste sua planilha até aqui</span>
-        <span id="file-name" class="when-file pointer-events-none min-w-0 truncate font-medium"></span>
-        <span class="when-file pointer-events-none shrink-0 text-sm font-medium text-primary">Trocar planilha</span>
+        <span class="when-file opened pointer-events-none flex min-w-0 items-center gap-3 text-left">
+          <svg viewBox="0 0 24 24" class="size-8 shrink-0 text-primary" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5ZM14 3v5h5M8.5 12.5h7M8.5 16.5h7M12 12.5v4" />
+          </svg>
+          <span class="min-w-0">
+            <span class="block text-sm text-muted">Planilha aberta</span>
+            <span id="file-name" class="block truncate text-lg font-semibold"></span>
+          </span>
+        </span>
+        <span class="when-file pointer-events-none ml-auto flex shrink-0 items-center gap-4">
+          <span class="hidden text-sm text-muted md:inline">Arraste outra para cá ou</span>
+          <span class="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-surface">
+            <svg viewBox="0 0 24 24" class="hidden size-5 sm:block" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
+            </svg>
+            Trocar planilha
+          </span>
+        </span>
         <span class="when-start pointer-events-none text-sm text-muted">
           ou clique para escolher (.xlsx ou .csv, até 30&nbsp;MB)
         </span>
@@ -87,5 +103,21 @@
       <section id="dashboard" class="mt-6" aria-labelledby="dashboard-title" hidden></section>
       <section id="summary" class="mt-8" aria-live="polite" hidden></section>
     </main>
+
+    <!-- Aparece enquanto a pessoa arrasta um arquivo por cima do site: pode soltar em qualquer lugar. -->
+    <div
+      id="drop-overlay"
+      class="no-print pointer-events-none fixed inset-0 z-50 bg-background/90 p-4 sm:p-8"
+      aria-hidden="true"
+      hidden
+    >
+      <div class="flex h-full flex-col items-center justify-center gap-3 rounded-3xl border-4 border-dashed border-primary bg-tint p-6 text-center">
+        <svg aria-hidden="true" viewBox="0 0 24 24" class="size-20 text-primary" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v12M7 10l5 5 5-5M4 16v4h16v-4" />
+        </svg>
+        <p class="text-3xl font-semibold sm:text-4xl">Pode soltar!</p>
+        <p class="text-lg">O site abre a planilha e monta o painel.</p>
+      </div>
+    </div>
   </body>
 </html>

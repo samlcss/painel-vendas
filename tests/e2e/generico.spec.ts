@@ -298,7 +298,7 @@ test("100 mil linhas e 14 colunas: o painel abre em menos de 3 s em CSV", async 
   expect(ms).toBeLessThan(3000);
 });
 
-test("depois de abrir, a caixa vira uma faixa com o nome do arquivo", async ({
+test("depois de abrir, a caixa vira uma faixa com o nome do arquivo e um botão", async ({
   page,
 }) => {
   await drop(page, "cidade;valor\r\nRecife;10\r\nNatal;5", "minha.csv");
@@ -366,4 +366,81 @@ test("meses em colunas: soma tudo e mostra a evolução; a planilha completa fic
     .getByLabel("Total", { exact: true })
     .selectOption({ label: "Número para tirar a média" });
   await expect(card(page, "Média de total")).toHaveText("11");
+});
+
+// Simula o arquivo passando por cima da página, sem soltar.
+const drag = (page: Page, type: "dragover" | "dragleave", kind = "file") =>
+  page.evaluate(
+    ([type, kind]) => {
+      const data = new DataTransfer();
+      if (kind === "file") data.items.add(new File(["a;b"], "a.csv"));
+      else data.setData("text/plain", "oi");
+      document.body.dispatchEvent(
+        new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: data,
+        }),
+      );
+    },
+    [type, kind],
+  );
+
+test("arrastando um arquivo, o site avisa que pode soltar em qualquer lugar", async ({
+  page,
+}) => {
+  const overlay = page.getByText("Pode soltar!");
+  await expect(overlay).toBeHidden();
+  await drag(page, "dragover", "text");
+  await expect(overlay).toBeHidden(); // texto arrastado não é planilha
+  await drag(page, "dragover");
+  await expect(overlay).toBeVisible();
+  await drag(page, "dragleave"); // saiu da janela sem soltar
+  await expect(overlay).toBeHidden();
+
+  // Fora da caixa também vale, inclusive para trocar a planilha.
+  await drag(page, "dragover");
+  await page.locator("header").drop({
+    files: {
+      name: "a.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("cidade;valor\r\nRecife;10\r\nNatal;5"),
+    },
+  });
+  await expect(overlay).toBeHidden();
+  await expect(card(page, "Valor total")).toHaveText(/^R\$\s15,00$/);
+  await page.locator("#dashboard").drop({
+    files: {
+      name: "b.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("cidade;valor\r\nRecife;1\r\nNatal;5"),
+    },
+  });
+  await expect(card(page, "Valor total")).toHaveText(/^R\$\s6,00$/);
+  await expect(page.locator("#file-name")).toHaveText("b.csv");
+});
+
+test("com a caixa da comparação à vista, soltar fora das caixas não troca a planilha", async ({
+  page,
+}) => {
+  await drop(
+    page,
+    "data;valor;canal\r\n05/12/2026;10,00;LOJA\r\n06/12/2026;5,00;SITE\r\n",
+    "vendas.csv",
+  );
+  await openSales(page);
+  await page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
+  await drag(page, "dragover");
+  await expect(page.locator("body")).toHaveAttribute("data-dragging", "");
+  await expect(page.getByText("Pode soltar!")).toBeHidden();
+  await page.locator("header").drop({
+    files: {
+      name: "outra.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("cidade;valor\r\nRecife;1"),
+    },
+  });
+  await expect(page.locator("body")).not.toHaveAttribute("data-dragging");
+  await expect(page.locator("#file-name")).toHaveText("vendas.csv");
+  await expect(card(page, "Faturamento")).toHaveText(/^R\$\s15,00$/);
 });

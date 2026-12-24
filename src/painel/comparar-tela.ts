@@ -79,8 +79,9 @@ export function createCompare(opts: {
   // --- Escolher o segundo arquivo ---
   const chooser = el(
     "div",
-    "no-print rounded-2xl border border-dashed border-border bg-surface p-5",
+    "no-print rounded-2xl border border-dashed border-border bg-surface p-5 in-data-dragging:border-primary in-data-dragging:bg-tint",
   );
+  chooser.dataset.ownDrop = ""; // caixa.ts: arquivo solto aqui não troca a planilha aberta
   const input = el("input", "sr-only");
   input.type = "file";
   input.id = "compare-input";
