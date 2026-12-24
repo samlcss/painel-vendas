@@ -190,24 +190,23 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 
 ---
 
-## 9. Fluxo de trabalho (Orca + Antigravity + PR)
+## 9. Fluxo de trabalho (Claude Code + PR)
 
 - Uma **branch por etapa**: `etapa-0-base`, `etapa-1-leitura` etc.
 - No Orca, cada agente trabalha na sua própria cópia (worktree), criada **a partir da `main` atualizada**.
 - Papéis:
   - **Construtor**: Claude Code. Use **Sonnet** para tudo. Troque para **Opus** só se travar (mesma correção tentada 2 ou 3 vezes sem resolver).
-  - **Revisor**: **Antigravity**. Se não estiver disponível, Codex. Segue o `REVISAO.md`.
+  - **Revisor**: o próprio Claude Code, numa passada separada, depois de terminar o código. Segue o `REVISAO.md`. Não use Antigravity (agy).
 - Faça **uma etapa por vez**. Nunca comece a próxima sem o pedido do usuário.
 - Ordem de cada etapa:
   1. O construtor termina a etapa (testes passando + README atualizado) e faz push da branch. **Ainda não abre o pull request.**
-  2. O construtor usa `/orchestration` para chamar um worker revisor (Antigravity).
-     O worker lê o `REVISAO.md` e o `CLAUDE.md`, revisa o diff `main...etapa-N-...` e responde no formato do `REVISAO.md`.
-     O worker **não altera nenhum arquivo**.
+  2. O construtor relê o diff `main...etapa-N-...` inteiro, com o `REVISAO.md` na mão, e responde no formato dele.
+     Nesta passada ele **não altera nenhum arquivo**. Cada problema precisa de prova: um teste ou um exemplo que falha.
   3. O construtor **analisa cada ponto da revisão** e mostra ao usuário uma tabela: ponto, **concordo / não concordo**, e o motivo em uma frase. Depois **para** e espera.
   4. O usuário confirma o que aceitar. O construtor corrige só isso e roda os testes de novo.
   5. O construtor abre o pull request com `gh`. A descrição traz só: o que a etapa faz e como testar. A análise da revisão (concordo / não concordo) fica só no chat, no passo 3, e não vai para o pull request.
   6. O usuário aprova e faz o merge (pelo GitHub mobile). O construtor **nunca** faz merge.
-- **Uma revisão por etapa**, não por arquivo. Isso economiza o limite do revisor.
+- **Uma revisão por etapa**, não por arquivo.
 
 ---
 

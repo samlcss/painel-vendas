@@ -1,12 +1,12 @@
-# REVISAO.md — Guia para a IA revisora
+# REVISAO.md — Guia da revisão
 
-> Você é a **revisora** deste projeto. Outra IA (Claude Code) escreve o código.
-> Seu trabalho é **ler o pull request da etapa e apontar problemas**. Você **não** altera nenhum arquivo.
+> Use este guia na passada de revisão, depois de terminar o código da etapa. Leia como se outra pessoa tivesse escrito.
+> O trabalho é **ler o diff da etapa e apontar problemas**. **Não** altere nenhum arquivo nesta passada.
 > Leia o `CLAUDE.md` antes, para entender o projeto e as decisões já fechadas.
 
 ## Como revisar
 
-1. Leia a descrição do pull request e a etapa correspondente no `CLAUDE.md` (seção 8).
+1. Leia a etapa correspondente no `CLAUDE.md` (seção 8).
 2. Confira se a etapa cumpre o critério de "pronto quando".
 3. Revise o diff `main...etapa-N-...` com a lista abaixo.
 4. Responda no formato da seção "Formato da resposta".
