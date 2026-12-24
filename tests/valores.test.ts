@@ -19,6 +19,8 @@ describe("parseNumberBR", () => {
     ["R$ 1.249,90", 1249.9],
     ["-R$ 5,00", -5],
     ["R$ -5,00", -5],
+    ["(10,00)", -10],
+    ["R$ (1.249,90)", -1249.9],
     [" 10,00 ", 10],
   ])("%s → %s", (text, expected) => {
     expect(parseNumberBR(text)).toBe(expected);
@@ -31,6 +33,8 @@ describe("parseNumberBR", () => {
     "1.249,90,1",
     "--5",
     "-R$ -5",
+    "(-5)",
+    "(11) 98888-7777",
     "1e5",
     "10 reais",
     "cancelado",

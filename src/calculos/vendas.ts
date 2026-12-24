@@ -1,4 +1,8 @@
-import { parseDateBR, parseNumberBR } from "../leitura/valores.ts";
+import {
+  columnDecimal,
+  parseDateBR,
+  parseNumberBR,
+} from "../leitura/valores.ts";
 import type { Mapping } from "../mapeamento/campos.ts";
 import { normalizeName } from "../mapeamento/sugerir.ts";
 
@@ -48,10 +52,11 @@ export function prepareSales(
     invalidLines: 0,
   };
   let cancelledCents = 0;
+  const decimal = value === null ? null : columnDecimal(rows, value);
 
   for (const row of rows) {
     const day = parseDateBR(cell(row, date));
-    const amount = parseNumberBR(cell(row, value));
+    const amount = parseNumberBR(cell(row, value), decimal);
     if (!day || amount === null) {
       result.invalidLines++;
       continue;

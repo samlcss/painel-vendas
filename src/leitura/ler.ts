@@ -36,19 +36,32 @@ export type Progress = (percent: number, label: string) => void;
 
 const isBlank = (row: string[]) => row.every((cell) => cell.trim() === "");
 
-// Linha de total: começa com "Total" e quase todo o resto está vazio.
+const isEmpty = (cell: string) => cell.trim() === "";
+const TOTAL = /^\s*(total( geral)?|totais)\s*:?\s*$/i;
+const SUBTOTAL = /^\s*sub-?\s?total\b/i;
+const firstFilled = (row: string[]) => row.find((cell) => !isEmpty(cell)) ?? "";
+
+// Linha de total: tem "Total" na frente e quase todo o resto está vazio.
 // Um cliente chamado "Total Ltda" tem as outras células preenchidas, então não cai aqui.
-const isTotalRow = (row: string[]) =>
-  /^\s*total\b/i.test(row[0]) &&
-  row.slice(1).filter((cell) => cell.trim() === "").length >=
-    (row.length - 1) / 2;
+// "SP Total" é como o Excel nomeia os subtotais: aí, fora o nome, só pode haver números.
+function isTotalRow(row: string[]): boolean {
+  const first = firstFilled(row);
+  if (
+    SUBTOTAL.test(first) ||
+    row.some((cell) => /^\s*sub-?\s?total\s*:?\s*$/i.test(cell))
+  )
+    return true;
+  if (row.filter(isEmpty).length < (row.length - 1) / 2) return false;
+  if (/^\s*total\b/i.test(row[0]) || TOTAL.test(first)) return true;
+  return (
+    /\stotal\s*$/i.test(first) &&
+    row.every((cell) => cell === first || /^[-\d\s.,R$()%]*$/.test(cell))
+  );
+}
 
 // Última linha chamada só "Total": é total mesmo com as outras células cheias (ex.: Total;100;200).
 // Sem isto, a soma da planilha sairia em dobro.
-const isFinalTotal = (row: string[]) =>
-  /^\s*(total( geral)?|totais)\s*:?\s*$/i.test(
-    row.find((cell) => cell.trim() !== "") ?? "",
-  );
+const isFinalTotal = (row: string[]) => TOTAL.test(firstFilled(row));
 
 // Número de colunas que mais se repete: é o das linhas de dados (e do cabeçalho).
 // Empate: vence o mais largo, porque linhas de título são estreitas.
@@ -153,7 +166,10 @@ export function buildTable(fileName: string, raw: string[][]): ReadResult {
     if (!isBlank(raw[i])) ignore(i, REASON.title);
   }
   const rows: string[][] = [];
-  const last = raw.findLastIndex((row) => !isBlank(row));
+  // Rodapé de uma célula só ("Emitido em...") não conta como última linha.
+  const last = raw.findLastIndex(
+    (row) => row.filter((cell) => !isEmpty(cell)).length > 1,
+  );
   for (let i = headerIndex + 1; i < raw.length; i++) {
     const row = raw[i];
     if (isBlank(row)) continue;

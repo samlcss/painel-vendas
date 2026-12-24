@@ -350,3 +350,35 @@ describe("validatePlan descarta o que não dá para desenhar", () => {
     expect(validatePlan(many, columns).charts).toHaveLength(MAX_CHARTS);
   });
 });
+
+describe("nomes que enganam", () => {
+  it.each([
+    ["valor_pedido", "sum"],
+    ["Valor do pedido", "sum"],
+    ["valor_nf", "sum"],
+    ["total_pedido", "sum"],
+    ["numero_de_vendas", "sum"],
+    ["Número de pedidos", "sum"],
+    ["satisfacao", "avg"],
+    ["id_pagamento", "text"],
+    ["despesa_id", "text"],
+    ["codigo_despesa", "text"],
+    ["pedido", "text"],
+    ["OS", "text"],
+    ["Número", "text"],
+    ["numero_da_venda", "text"],
+  ])("%s → %s", (name, role) => {
+    expect(one(name, ["1050", "9990", "700", "1050"]).role).toBe(role);
+  });
+
+  it("data de nascimento não é a data do gráfico se houver outra", () => {
+    const columns = profileColumns(
+      ["data_nascimento", "data_compra", "valor"],
+      [
+        ["01/01/1990", "05/12/2026", "10"],
+        ["02/02/1980", "06/12/2026", "20"],
+      ],
+    );
+    expect(planByRules(columns).charts[0].by).toBe(1);
+  });
+});

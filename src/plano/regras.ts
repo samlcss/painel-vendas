@@ -59,7 +59,11 @@ export function planByRules(columns: Column[]): DashboardPlan {
   const metric = numbers.length > 0 ? metricOf(numbers[0]) : COUNT;
   const charts: ChartSpec[] = [];
 
-  const date = columns.find((c) => c.role === "date" && c.distinct > 1);
+  const dates = columns.filter((c) => c.role === "date" && c.distinct > 1);
+  // Nascimento descreve a pessoa, não quando as coisas aconteceram.
+  const date =
+    dates.find((c) => !/nasc|aniversario/.test(normalizeName(c.name))) ??
+    dates[0];
   if (date) {
     const step = monthsOrDays(date.days ?? []);
     charts.push({ kind: "line", by: date.index, step, metric });

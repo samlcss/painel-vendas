@@ -34,6 +34,25 @@ describe("readXlsx", () => {
     expect(result.encoding).toBeUndefined();
   });
 
+  it("hora sem data continua hora, mesmo acima de 24h", async () => {
+    const file = toXlsx({
+      A: [
+        ["nome", "tempo"],
+        ["a", { n: 8.5 / 24, as: "time" }],
+        ["b", { n: 30.25 / 24, as: "time" }],
+        ["c", { n: 72 / 24, as: "time" }],
+        ["d", { n: 100, as: "time" }],
+      ],
+    });
+    const { rows } = await readXlsx("a.xlsx", file);
+    expect(rows.map((row) => row[1])).toEqual([
+      "08:30",
+      "30:15",
+      "72:00",
+      "2400:00",
+    ]);
+  });
+
   it("usa o formato da célula: porcentagem vira média e R$ vira dinheiro", async () => {
     const file = toXlsx({
       A: [

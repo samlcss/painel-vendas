@@ -39,9 +39,13 @@ export const isBlank = (cell: string) =>
 const WORDS = {
   code: /^(id|cod|codigo|cpf|cnpj|cep|rg|telefone|fone|celular|whatsapp|pedido|matricula|ean|sku|nf|nfe|protocolo|chave|ddd|latitude|longitude|lat|lng)$/,
   codeStart:
-    /^(num|numero|nro|nr|n|nota)_(fiscal|nota|pedido|nf|nfe|serie|documento)/,
+    /^(os|num|numero|nro|ordem_(de_)?servico)$|^(num|numero|nro|nr|n|nota)_(d[aeo]_)?(fiscal|nota|pedido|nf|nfe|serie|documento|os|ordem|venda)(_|$)/,
+  // "id" manda em qualquer lugar do nome; "pedido" só se nada antes disser que é um valor.
+  strongCode: /^(id|cod|codigo)$/,
+  amount:
+    /^(valor|valores|vlr|vl|preco|receita|faturamento|custo|despesa|gasto|lucro|pagamento|comissao|total|subtotal|qtd|qtde|quantidade|desconto|frete|imposto|peso|taxa|margem|media)$/,
   average:
-    /^(preco|unitario|unit|nota|notas|media|medio|taxa|pct|percentual|perc|percent|porcentagem|idade|temperatura|aliquota|margem|score|avaliacao|rating|altura|frequencia|indice)$/,
+    /^(preco|unitario|unit|nota|notas|media|medio|taxa|pct|percentual|perc|percent|porcentagem|idade|temperatura|aliquota|margem|score|avaliacao|rating|satisfacao|nps|pressao|prazo|altura|frequencia|indice)$/,
   money:
     /^(valor|valores|vlr|vl|preco|receita|receitas|faturamento|custo|custos|despesa|despesas|gasto|gastos|salario|salarios|lucro|pagamento|mensalidade|comissao)$/,
   notMoney: /^(pct|percentual|perc|percent|porcentagem|taxa|qtd|quantidade)$/,
@@ -188,8 +192,12 @@ const mostly = (cells: string[], test: (cell: string) => boolean) => {
 };
 
 function isCode(tokens: string[], name: string, filled: string[]): boolean {
+  // "valor_pedido" é dinheiro; "id_pagamento" e "pedido" são códigos.
+  const known = tokens.find((t) => WORDS.code.test(t) || WORDS.amount.test(t));
   const named =
-    tokens.some((t) => WORDS.code.test(t)) || WORDS.codeStart.test(name);
+    WORDS.codeStart.test(name) ||
+    tokens.some((t) => WORDS.strongCode.test(t)) ||
+    (known !== undefined && WORDS.code.test(known));
   // "PED-001" tem número e não tem espaço. "status_pedido" com "pago" e "aberto" não é código.
   if (named && mostly(filled, (cell) => /^\S*\d\S*$/.test(cell))) return true;
   if (!mostly(filled, (cell) => /^[\d.,\-/() ]+$/.test(cell))) return false;
@@ -270,7 +278,7 @@ export function profileColumns(
         !tokens.some((t) => WORDS.notMoney.test(t)) &&
         (tokens.some((t) => WORDS.money.test(t)) ||
           (names[index] === "total" && hasPrice) ||
-          filled.some((cell) => /^-?\s*R\$/i.test(cell))),
+          filled.some((cell) => /^[-(]?\s*R\$/i.test(cell))),
       decimal: scanned.decimal,
       distinct: distinct.size,
       empty: cells.length - filled.length,

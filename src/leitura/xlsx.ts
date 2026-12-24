@@ -19,6 +19,23 @@ const PERCENT_IDS = new Set([9, 10]); // formatos prontos do Excel: 0% e 0,00%
 const isPercent = ({ formatId, format }: FormattedCell) =>
   PERCENT_IDS.has(formatId ?? -1) || format?.includes("%") === true;
 
+const TIME_IDS = new Set([18, 19, 20, 21, 45, 46, 47]); // formatos prontos de hora
+const isTime = ({ formatId, format = "" }: FormattedCell) =>
+  TIME_IDS.has(formatId ?? -1) || (/h/i.test(format) && !/[dy]/i.test(format));
+
+// Hora sem data: o Excel guarda como dias corridos (8h30 = 0,354). Pode passar de 24h.
+// O dia zero muda em 01/03/1900, porque o Excel conta um 29/02/1900 que não existiu.
+function timeText(value: Date): string {
+  const zero = Date.UTC(
+    1899,
+    11,
+    value.getTime() < Date.UTC(1900, 2, 1) ? 31 : 30,
+  );
+  const minutes = Math.round((value.getTime() - zero) / 60_000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
 // Soma os tamanhos anotados no ZIP, sem descompactar nada.
 function unzippedSize(bytes: Uint8Array): number {
   let total = 0;
@@ -59,6 +76,7 @@ function formattedText(cell: FormattedCell | null | undefined): string {
     if (cell.format?.includes("R$"))
       return `${value < 0 ? "-" : ""}R$ ${cellText(Math.abs(value))}`;
   }
+  if (cell && value instanceof Date && isTime(cell)) return timeText(value);
   return cellText(value);
 }
 

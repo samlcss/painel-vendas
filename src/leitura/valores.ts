@@ -7,6 +7,10 @@ const DOT_DECIMAL =
 const COMMA_DECIMAL =
   /^0,\d+$|^\d+,(\d{1,2}|\d{4,})$|^\d{4,},\d+$|\.\d{3},\d+$/;
 
+// Contabilidade escreve negativo entre parênteses: "(10,00)" e "R$ (10,00)" viram "-10,00".
+const signed = (raw: string) =>
+  raw.replace(/\s/g, "").replace(/^(?:R\$)?\((?:R\$)?([\d.,]+)\)$/i, "-$1");
+
 // "1.249" é 1249 ou 1,249? Um valor sem dúvida na mesma coluna ("0.5" ou "1.249,90") responde.
 // null: nenhum valor resolve a dúvida, ou eles se contradizem.
 export function detectDecimal(cells: Iterable<string>): Decimal | null {
@@ -14,12 +18,28 @@ export function detectDecimal(cells: Iterable<string>): Decimal | null {
   let comma = false;
   for (const cell of cells) {
     // Só vota quem é número de ponta a ponta: "Coca 1.5L" não diz nada sobre as quantidades.
-    const digits = cell.replace(/\s|%$/g, "").replace(/^[-+]?(R\$)?[-+]?/i, "");
+    const digits = signed(cell)
+      .replace(/%$/, "")
+      .replace(/^[-+]?(R\$)?[-+]?/i, "");
     if (!/^[\d.,]+$/.test(digits)) continue;
     dot ||= DOT_DECIMAL.test(digits);
     comma ||= COMMA_DECIMAL.test(digits);
   }
   return dot === comma ? null : dot ? "." : ",";
+}
+
+// O separador de uma coluna, sem montar o perfil da planilha (que é lento). Em dúvida, as outras colunas decidem.
+export function columnDecimal(rows: string[][], index: number): Decimal | null {
+  const cellsOf = (col: number) => new Set(rows.map((row) => row[col] ?? ""));
+  const cells = cellsOf(index);
+  const own = detectDecimal(cells);
+  if (own || ![...cells].some((cell) => /\d[.,]\d{3}(?!\d)/.test(cell)))
+    return own;
+  const styles = new Set(
+    (rows[0] ?? []).map((_, col) => detectDecimal(cellsOf(col))),
+  );
+  styles.delete(null);
+  return styles.size === 1 ? [...styles][0] : null;
 }
 
 const NUMBER = /^([-+])?(?:R\$)?([-+])?(\d[\d.,]*)$/i; // "-R$ 5" ou "R$ -5"
@@ -31,7 +51,7 @@ export function parseNumberBR(
   raw: string,
   decimal: Decimal | null = null,
 ): number | null {
-  const match = NUMBER.exec(raw.replace(/\s/g, ""));
+  const match = NUMBER.exec(signed(raw));
   if (!match || (match[1] && match[2])) return null;
   const digits = match[3];
   const lastDot = digits.lastIndexOf(".");
