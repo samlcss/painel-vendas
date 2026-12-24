@@ -58,7 +58,11 @@ function formatter(metric: Metric, columns: Column[]): (n: number) => string {
 }
 
 function chartTitle(spec: ChartSpec, columns: Column[]): string {
-  return `${metricLabel(spec.metric, columns)} por ${inSentence(byName(spec, columns))}`;
+  const metric = metricLabel(spec.metric, columns);
+  const by = inSentence(byName(spec, columns));
+  if (columns[spec.by].yesNo)
+    return `${metric}: ${by.replace(/[\s?]+$/, "")} ou não`;
+  return `${metric} por ${by}`;
 }
 
 const byName = (spec: ChartSpec, columns: Column[]) =>
@@ -320,7 +324,9 @@ export function showGeneric(
     const heading =
       spec.kind === "line" && moreIsBetter(spec.metric, columns)
         ? `Melhor ${inSentence(byName(spec, columns))}`
-        : `${byName(spec, columns)} com maior ${inSentence(label)}`;
+        : columns[spec.by].yesNo
+          ? `Maior ${inSentence(label)}` // o nome da coluna já está no grupo: "Compareceu"
+          : `${byName(spec, columns)} com maior ${inSentence(label)}`;
     const where =
       spec.kind === "bar"
         ? best.label

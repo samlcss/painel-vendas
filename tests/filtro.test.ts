@@ -107,6 +107,10 @@ describe("filtros pedidos à IA", () => {
       applyFilters(filters, came, rows).rows.flat();
     expect(kept(only(0, "sim"))).toEqual(["Sim", "S"]);
     expect(kept(only(0, "não", "nao"))).toEqual(["Não", "n"]);
+    const text = (filter: unknown) => applyFilters([filter], came, rows).text;
+    expect(text(only(0, "sim"))).toBe('Só "Compareceu".');
+    expect(text(only(0, "não"))).toBe('Só "Não compareceu".');
+    expect(text(without(0, "não"))).toBe('Sem "Não compareceu".');
     expect(() => kept(only(0, "sim", "não"))).toThrow("Não achei");
     expect(() => kept(only(0, "compareceu"))).toThrow(
       "Ela tem: Sim, Não, S, n",

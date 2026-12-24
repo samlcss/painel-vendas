@@ -153,6 +153,17 @@ export function yesOrNo(cell: string): boolean | null {
   return /^(nao|n|falso|false|no)$/.test(text) ? false : null;
 }
 
+// Sozinho, "Sim" não diz nada na tela. Na coluna "Compareceu": "Sim" → "Compareceu", "Não" → "Não compareceu".
+export function groupLabel({ name, yesNo }: Column, cell: string): string {
+  const answer = yesNo ? yesOrNo(cell) : null;
+  if (answer === null) return cell;
+  const title = name.replace(/[\s?]+$/, "");
+  if (answer) return title;
+  if (/^(não|nao|sem|nunca)\s/i.test(title)) return `${title}: não`; // sem negar duas vezes
+  // Sigla fica como está: "Não PCD".
+  return `Não ${/^.\p{Lu}/u.test(title) ? title : title[0].toLowerCase() + title.slice(1)}`;
+}
+
 const MONTHS = [
   "jan",
   "fev",

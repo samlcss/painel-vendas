@@ -170,6 +170,9 @@ function showPanel(
               "A IA não achou nesta planilha o que você pediu. Escreva de outro jeito e tente de novo.",
           );
         const note = ["Painel montado pela IA.", missing, warning];
+        // Com meses abertos em linhas, a contagem não seria a da planilha.
+        if (part.text !== "" && !opened)
+          part.text += ` São ${part.rows.length.toLocaleString("pt-BR")} de ${table.rows.length.toLocaleString("pt-BR")} linhas.`;
         // Sem mudar o foco: a pessoa pode querer fazer outra pergunta em seguida.
         draw(chosen, note.filter(Boolean).join(" "), false, part);
       },

@@ -281,6 +281,26 @@ describe("cálculos genéricos", () => {
     ]);
   });
 
+  it("sim ou não vira o nome da coluna, e as grafias se juntam", () => {
+    const rows = [["Sim"], ["Não"], ["S"], [""], ["sim"]];
+    const count: Metric = { kind: "count", column: null };
+    const spec = { kind: "bar", by: 0, metric: count } as const;
+    const groups = (name: string) =>
+      groupRows(
+        spec,
+        profileColumns([name], rows, new Map([[0, "category"]])),
+        rows,
+        [0, 1, 2, 3, 4],
+      ).groups.map((g) => [g.label, g.value]);
+    expect(groups("Compareceu?")).toEqual([
+      ["Compareceu", 3],
+      [BLANK, 1],
+      ["Não compareceu", 1],
+    ]);
+    expect(groups("PCD")[2][0]).toBe("Não PCD");
+    expect(groups("Não pagou")[2][0]).toBe("Não pagou: não");
+  });
+
   it("agrupa por mês e deixa de fora a linha sem data", () => {
     const { groups } = groupRows(
       { kind: "line", by: 0, step: "month", metric: sum },

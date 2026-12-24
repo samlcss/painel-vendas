@@ -362,7 +362,9 @@ test("pedido com filtro: o site calcula, e o painel diz qual parte está valendo
   await expect(
     page.locator('#dashboard p:text-is("Média de nota cliente") + p'),
   ).toHaveText("4,5");
-  await expect(page.getByText("Só Cidade: Recife.")).toBeVisible();
+  await expect(
+    page.getByText(/^Só Cidade: Recife\. São \d+ de \d+ linhas\.$/),
+  ).toBeVisible();
   // O texto da IA aparece como texto, nunca como HTML.
   await expect(
     page.getByText("Não deu para fazer tudo: <b>previsão</b> do mês que vem."),
@@ -431,6 +433,43 @@ test("cancelados fora do painel: pedir só eles explica, pedir sem eles funciona
     page.locator('#dashboard p:text-is("Valor total") + p'),
   ).toHaveText("R$ 150,00");
   await expect(page.getByText("Painel montado pela IA.")).toBeVisible();
+});
+
+test("coluna de sim ou não: a tela diz Compareceu, e não Sim", async ({
+  page,
+}) => {
+  await drop(
+    page,
+    "data;compareceu;valor\r\n05/12/2026;Sim;100,00\r\n06/12/2026;Não;50,00\r\n07/12/2026;Sim;30,00\r\n08/12/2026;Não;20,00",
+    "consultas.csv",
+  );
+  await expect(page.locator("#file-name")).toHaveText("consultas.csv");
+  const total = { kind: "sum", column: 2 };
+  let filters: unknown[] = [];
+  await page.route(GOOGLE.api, (route) =>
+    reply(
+      route,
+      200,
+      GOOGLE.ok({
+        cards: [total],
+        charts: [{ kind: "bar", by: 1, step: null, metric: total }],
+        missing: "",
+        filters,
+      }),
+    ),
+  );
+  await openAi(page, GOOGLE.key, "google");
+  await send(page).click();
+  await expect(titles(page)).toHaveText(["Valor total: compareceu ou não"]);
+  // Conferido à mão: 100 + 30 de quem veio.
+  await expect(page.getByRole("list", { name: "Destaques" })).toContainText(
+    /CompareceuR\$\s130,00/,
+  );
+  filters = [{ column: 1, exclude: false, forms: ["não"] }];
+  await send(page).click();
+  await expect(
+    page.getByText('Só "Não compareceu". São 2 de 4 linhas.'),
+  ).toBeVisible();
 });
 
 test("valor que não existe: mostra os que existem e mantém o painel", async ({
@@ -608,6 +647,10 @@ test("enquanto espera: ícone girando e mensagem nova a cada 15 segundos", async
   );
   await page.clock.runFor(60_000);
   await expect(status).toContainText("1 minuto e 15 segundos");
+  const clock = page.locator("#ai-clock");
+  await expect(clock).toHaveText("1min15s");
+  await page.clock.runFor(2_000);
+  await expect(clock).toHaveText("1min17s");
   await wish(page).press("Enter"); // já tem um pedido no ar: não manda outro
   release();
   await expect(status).toHaveText(
@@ -616,6 +659,7 @@ test("enquanto espera: ícone girando e mensagem nova a cada 15 segundos", async
   await expect(spinner).toBeHidden();
   await page.clock.runFor(30_000);
   await expect(status).toContainText("Pronto");
+  await expect(clock).toHaveText(/^1min1\ds$/); // parou no tempo final
   expect(requests).toBe(1);
 });
 

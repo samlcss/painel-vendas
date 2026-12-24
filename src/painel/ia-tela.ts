@@ -50,6 +50,12 @@ function waitingText(seconds: number): string {
     : `Está demorando mais que o comum: ${time}. Se passar de 2 minutos, eu paro e aviso.`;
 }
 
+// 77 → "1min17s"
+function clockText(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes > 0 ? `${minutes}min` : ""}${seconds % 60}s`;
+}
+
 // O texto exato que sai do navegador.
 function sentPreview() {
   const text = el(
@@ -222,7 +228,11 @@ export function aiSection(
     const status = el("p", "");
     status.setAttribute("role", "status");
     const progress = el("div", "flex items-center gap-2");
-    progress.append(spinner, status);
+    // Fora do leitor de tela: ele já ouve a mensagem, e um número por segundo atrapalharia.
+    const clock = el("span", "font-semibold");
+    clock.id = "ai-clock";
+    clock.setAttribute("aria-hidden", "true");
+    progress.append(spinner, clock, status);
     const error = el("p", "text-danger");
     error.setAttribute("role", "alert");
     error.hidden = true;
@@ -230,6 +240,7 @@ export function aiSection(
     const back = button(BUTTON, "Voltar ao painel automático", () => {
       back.hidden = true;
       status.textContent = "";
+      clock.textContent = "";
       onRules();
     });
     back.hidden = true;
@@ -266,12 +277,21 @@ export function aiSection(
       // aria-disabled e não disabled: o botão desligado perderia o foco de quem usa o teclado.
       send.setAttribute("aria-disabled", "true");
       spinner.hidden = false;
-      let seconds = 0;
+      const start = performance.now();
+      let told = 0; // a última espera avisada na mensagem
       status.textContent = waitingText(0);
-      const timer = setInterval(() => {
-        seconds += STEP;
-        status.textContent = waitingText(seconds);
-      }, STEP * 1000);
+      // Mede pelo relógio: com a aba escondida, o navegador atrasa o setInterval.
+      const tick = () => {
+        const seconds = Math.floor((performance.now() - start) / 1000);
+        clock.textContent = clockText(seconds);
+        const step = seconds - (seconds % STEP);
+        if (step > told) {
+          told = step;
+          status.textContent = waitingText(step);
+        }
+      };
+      tick();
+      const timer = setInterval(tick, 1000);
       // Outra planilha, o painel de vendas ou a IA desligada enquanto ela pensava: a resposta não serve mais.
       const stale = () => !form.isConnected;
       try {
@@ -279,7 +299,7 @@ export function aiSection(
           provider,
           keys[provider],
           withRequest(columns, request),
-        );
+        ).finally(tick); // o tempo final fica na tela
         if (stale()) return;
         onReply(reply);
         back.hidden = false;

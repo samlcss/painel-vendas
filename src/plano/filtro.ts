@@ -1,5 +1,11 @@
 import { normalizeName } from "../mapeamento/sugerir.ts";
-import { type Column, groupKey, isBlank, yesOrNo } from "../perfil/perfil.ts";
+import {
+  type Column,
+  groupKey,
+  groupLabel,
+  isBlank,
+  yesOrNo,
+} from "../perfil/perfil.ts";
 import { AiError } from "./ia.ts";
 
 // Filtros pedidos à IA ("só de Recife", "sem os cancelados"). Ela não vê os valores da planilha:
@@ -137,6 +143,11 @@ export function applyFilters(
 
   const describe = (label: string, chosen: typeof only) =>
     [...chosen].map(([column, values]) => {
+      if (column.yesNo) {
+        // "Sim" e "S" são a mesma resposta: um nome só.
+        const [value] = values;
+        return `${label} "${groupLabel(column, value)}".`;
+      }
       const names = [...values].map((value) => valuesIn(column).get(value));
       const rest = names.length - SHOWN;
       return `${label} ${column.name}: ${names.slice(0, SHOWN).join(", ")}${rest > 0 ? ` e mais ${rest}` : ""}.`;
