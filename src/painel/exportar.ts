@@ -13,6 +13,23 @@ const SCALE = 2;
 const PAD = 40;
 const FONT = '"IBM Plex Sans Variable", system-ui, sans-serif';
 
+const TEXT_FONT = `400 15px ${FONT}`;
+
+// Quebra o texto em linhas que cabem na largura.
+export function wrap(
+  ctx: Pick<CanvasRenderingContext2D, "measureText">,
+  text: string,
+  width: number,
+): string[] {
+  const lines = [""];
+  for (const word of text.split(" ")) {
+    const line = `${lines[lines.length - 1]} ${word}`.trim();
+    if (ctx.measureText(line).width <= width) lines[lines.length - 1] = line;
+    else lines.push(word);
+  }
+  return lines;
+}
+
 // Monta a imagem do painel num <canvas>: textos escritos com fillText (nunca HTML)
 // e os gráficos copiados dos <canvas> do ECharts. Não depende de rede nem de imagens externas.
 export function composeImage(
@@ -23,7 +40,13 @@ export function composeImage(
   // O primeiro gráfico ocupa a largura toda; os outros ficam em filas de dois (sem esticar demais).
   const GAP = 24;
   const LINE = 24; // altura de cada linha de texto extra
-  const extra = data.extraLines ?? [];
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("O navegador não deixou desenhar a imagem.");
+  ctx.font = TEXT_FONT;
+  const extra = (data.extraLines ?? []).flatMap((text) =>
+    wrap(ctx, text, inner),
+  );
   const [first, ...others] = data.charts;
   const rows: ExportData["charts"][] = [];
   for (let i = 0; i < others.length; i += 2) rows.push(others.slice(i, i + 2));
@@ -43,11 +66,8 @@ export function composeImage(
     rowHeights.reduce((sum, h) => sum + 44 + h + 24, 0) +
     PAD / 2;
 
-  const canvas = document.createElement("canvas");
-  canvas.width = WIDTH * SCALE;
+  canvas.width = WIDTH * SCALE; // mudar o tamanho limpa a fonte e o resto do desenho
   canvas.height = height * SCALE;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("O navegador não deixou desenhar a imagem.");
   ctx.scale(SCALE, SCALE);
   ctx.textBaseline = "top";
 
@@ -75,7 +95,7 @@ export function composeImage(
     x += Math.max(ctx.measureText(stat.value).width, 140) + 56;
   }
   ctx.fillStyle = colors.foreground;
-  ctx.font = `400 15px ${FONT}`;
+  ctx.font = TEXT_FONT;
   extra.forEach((text, i) => {
     ctx.fillText(text, PAD, y + 112 + i * LINE);
   });

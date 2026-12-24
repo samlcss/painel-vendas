@@ -82,6 +82,7 @@ export function columnSummary(
       ...(c.money && { em_reais: true }),
       ...(c.percent && { porcentagem: true }),
       ...(c.ordered && { ordem_no_tempo: true }),
+      ...(c.yesNo && { sim_ou_nao: true }),
     }),
   );
   return [
@@ -112,6 +113,7 @@ Como montar:
 - Sem "Linhas da planilha" no resumo, não use "count".
 - filters: só quando a pessoa quer uma parte da planilha ("só da filial Centro", "sem os cancelados"). Um item para cada valor. Escolha a coluna "grupo" ou "texto" que deve ter esse valor. exclude é true para tirar.
 - forms: o valor como a pessoa escreveu e as outras formas prováveis de ele estar na planilha: singular, plural, masculino, feminino, abreviação. Exemplo para "da noite": ["noite", "noturno", "noturna"]. Nunca ponha valores que a pessoa não pediu.
+- Coluna com "sim_ou_nao": as respostas são só sim ou não. forms é ["sim"] ou ["não"]. Exemplo com a coluna "Compareceu": "quem veio" é ["sim"] e "quem faltou" é ["não"].
 - missing: o que ela pediu e estas opções não fazem (previsão, comparar períodos, filtrar por data ou por número, coluna que não existe). Uma frase curta em português simples, para a pessoa ler. Vazio se deu para fazer tudo.`;
 
 const METRIC = {
@@ -167,6 +169,7 @@ const SCHEMA = {
 
 // Mensagem pronta para a tela: em português e dizendo o que fazer.
 export class AiError extends Error {}
+export class KeyError extends AiError {} // a pessoa precisa mexer na chave
 
 const TRY_AGAIN = "A IA não conseguiu montar um painel. Tente de novo.";
 
@@ -180,7 +183,7 @@ const MAX_TOKENS = 16_000;
 export function checkKey(provider: Provider, key: string): void {
   const { of, key: format, keyHint } = PROVIDERS[provider];
   if (!format.test(key))
-    throw new AiError(
+    throw new KeyError(
       `Essa chave não parece ser ${of}: ${keyHint}. Copie de novo e cole aqui.`,
     );
 }
@@ -287,11 +290,11 @@ async function post(
     if (error instanceof SyntaxError) throw new AiError(TRY_AGAIN);
     if (controller.signal.aborted) throw new AiError(TOO_SLOW);
     // Com chave errada, a resposta da OpenAI vem sem CORS: para o navegador, é igual a estar sem internet.
-    throw new AiError(
-      provider === "openai"
-        ? "Não consegui falar com a OpenAI. Confira se a chave está certa e se a internet funciona, e tente de novo."
-        : OFFLINE,
-    );
+    if (provider === "openai")
+      throw new KeyError(
+        "Não consegui falar com a OpenAI. Confira se a chave está certa e se a internet funciona, e tente de novo.",
+      );
+    throw new AiError(OFFLINE);
   } finally {
     clearTimeout(timer);
   }
@@ -302,7 +305,7 @@ function refused(provider: Provider, status: number, body: string): AiError {
   const { name } = PROVIDERS[provider];
   // O Google responde 400 para chave errada.
   if (status === 401 || body.includes("API_KEY_INVALID"))
-    return new AiError(
+    return new KeyError(
       `${name} não aceitou essa chave. Confira se copiou inteira e se ela ainda está ativa. Se acabou de criar, espere um minuto.`,
     );
   // A OpenAI também usa 429 para falta de crédito: esperar não resolve.

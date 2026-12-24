@@ -212,7 +212,10 @@ for (const [name, status, body, text] of [
       /O painel continua como estava\.$/,
     );
     await expect(titles(page).first()).toHaveText(AUTOMATIC);
-    await expect(send(page)).toBeEnabled();
+    // Chave recusada: volta para o campo da chave, que é onde se resolve.
+    if (status === 401)
+      await expect(page.getByLabel(/^Sua chave d/)).toBeFocused();
+    else await expect(send(page)).toBeEnabled();
   });
 
 for (const ai of [GOOGLE, OPENAI]) {
@@ -279,6 +282,11 @@ for (const ai of [GOOGLE, OPENAI]) {
     ).toBeVisible();
 
     await page.unroute(ai.api);
+    // Na OpenAI pode ser a chave: a tela volta para ela, com o pedido guardado.
+    if (ai === OPENAI) {
+      await page.getByRole("button", { name: "Ligar a IA" }).click();
+      await expect(wish(page)).toHaveValue(REQUEST);
+    }
     let requests = 0;
     await page.route(ai.api, () => {
       requests++; // nunca responde
@@ -377,6 +385,52 @@ test("pedido que só precisa de um número: abre sem gráfico", async ({
   await send(page).click();
   await expect(page.getByText("Painel montado pela IA.")).toBeVisible();
   await expect(titles(page)).toHaveCount(0);
+});
+
+test("pedido que só tem gráfico: abre sem cartão", async ({ page }) => {
+  await page.route(GOOGLE.api, (route) =>
+    reply(route, 200, GOOGLE.ok({ ...PLAN, cards: [] })),
+  );
+  await openAi(page, GOOGLE.key, "google");
+  await send(page).click();
+  await expect(titles(page)).toHaveText(["Média de nota cliente por cidade"]);
+});
+
+test("cancelados fora do painel: pedir só eles explica, pedir sem eles funciona", async ({
+  page,
+}) => {
+  await drop(
+    page,
+    "data;canal;valor;status\r\n05/12/2026;LOJA;100,00;faturado\r\n06/12/2026;SITE;50,00;faturado\r\n07/12/2026;LOJA;30,00;cancelado",
+    "com_cancelado.csv",
+  );
+  await expect(page.locator("#file-name")).toHaveText("com_cancelado.csv");
+  const total = { kind: "sum", column: 2 };
+  let exclude = false;
+  await page.route(GOOGLE.api, (route) =>
+    reply(
+      route,
+      200,
+      GOOGLE.ok({
+        cards: [total],
+        charts: [],
+        missing: "",
+        filters: [{ column: 3, exclude, forms: ["cancelado"] }],
+      }),
+    ),
+  );
+  await openAi(page, GOOGLE.key, "google");
+  await send(page).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "ficam fora deste painel" }),
+  ).toBeVisible();
+  exclude = true;
+  await send(page).click();
+  // Conferido à mão: 100 + 50, sem os 30 cancelados.
+  await expect(
+    page.locator('#dashboard p:text-is("Valor total") + p'),
+  ).toHaveText("R$ 150,00");
+  await expect(page.getByText("Painel montado pela IA.")).toBeVisible();
 });
 
 test("valor que não existe: mostra os que existem e mantém o painel", async ({

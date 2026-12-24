@@ -77,6 +77,51 @@ describe("filtros pedidos à IA", () => {
     expect(() => apply(only(2, "mar"))).toThrow('Não achei "mar"');
   });
 
+  it('"pago" nunca acha "Não pago", nem para tirar', () => {
+    const rows = [["Já pago"], ["Não pago"], ["Pago em atraso"]];
+    const status = profileColumns(
+      ["situacao"],
+      rows,
+      new Map([[0, "category"]]),
+    );
+    const kept = (...filters: unknown[]) =>
+      applyFilters(filters, status, rows).rows.flat();
+    expect(kept(only(0, "pago", "paga"))).toEqual([
+      "Já pago",
+      "Pago em atraso",
+    ]);
+    expect(kept(only(0, "não pago"))).toEqual(["Não pago"]);
+    expect(kept(without(0, "pago"))).toEqual(["Não pago"]);
+  });
+
+  it("coluna de sim ou não", () => {
+    const rows = [["Sim"], ["Não"], ["S"], [""], ["n"]];
+    const came = profileColumns(
+      ["compareceu"],
+      rows,
+      new Map([[0, "category"]]),
+    );
+    expect(came[0].yesNo).toBe(true);
+    expect(columns[1].yesNo).toBe(false);
+    const kept = (...filters: unknown[]) =>
+      applyFilters(filters, came, rows).rows.flat();
+    expect(kept(only(0, "sim"))).toEqual(["Sim", "S"]);
+    expect(kept(only(0, "não", "nao"))).toEqual(["Não", "n"]);
+    expect(() => kept(only(0, "sim", "não"))).toThrow("Não achei");
+    expect(() => kept(only(0, "compareceu"))).toThrow(
+      "Ela tem: Sim, Não, S, n",
+    );
+  });
+
+  it("canceladas que o site já tirou: explica, e pedir sem elas funciona", () => {
+    const cancelled = [["01/12/2026", "Olinda", "Ana Reis", "Noite", "9,00"]];
+    const run = (filter: unknown) =>
+      applyFilters([filter], columns, ROWS, cancelled);
+    expect(() => run(only(1, "olinda"))).toThrow("ficam fora deste painel");
+    expect(run(without(1, "olinda")).rows).toEqual(ROWS);
+    expect(run(only(1, "Natal")).rows).toHaveLength(2);
+  });
+
   it("coluna trocada pela IA: usa a única outra que tem o valor", () => {
     expect(apply(only(1, "Ana Reis")).text).toBe("Só Vendedor: Ana Reis.");
     expect(apply(only(0, "Natal")).text).toBe("Só Cidade: Natal.");

@@ -83,11 +83,12 @@ Em "Perguntar à IA (opcional)", logo acima do painel. A pessoa liga a IA uma ve
 2. Escreva o pedido no campo que aparece. Exemplo: "a média de salário por departamento, só do turno da noite". "Ver o que será enviado" mostra o texto exato.
 3. O painel muda. Dá para perguntar de novo quantas vezes quiser, até com outra planilha. "Voltar ao painel automático" desfaz.
 
-- **O que vai:** o pedido que a pessoa escreveu e, de cada coluna, nome, papel, quantidade de valores diferentes e de vazios, se é em reais, em % ou de tempo, e o número de linhas. **Nenhuma linha e nenhum valor da planilha.** OpenAI e Anthropic podem guardar o pedido por 30 dias.
+- **O que vai:** o pedido que a pessoa escreveu e, de cada coluna, nome, papel, quantidade de valores diferentes e de vazios, se é em reais, em %, de tempo ou de sim e não, e o número de linhas. **Nenhuma linha e nenhum valor da planilha.** OpenAI e Anthropic podem guardar o pedido por 30 dias.
 - **Google grátis:** o Google pode usar o texto enviado para melhorar os produtos dele, e pessoas podem ler. No plano pago, não usa para isso. A tela avisa.
 - **A chave** fica só na memória da página e some ao fechar, recarregar ou clicar em "Desligar a IA". O uso é cobrado na conta de quem é dono da chave.
 - **A resposta** é uma lista de colunas e contas, em formato fixo. Passa pela mesma validação das regras e por outras (sem gráfico repetido, sem somar preço ou nota). O único texto da IA que aparece na tela é o aviso do que não deu para fazer. Nada que ela manda é executado.
 - **Planilha sem cabeçalho:** a primeira linha de dados viraria nome de coluna. Se ela tem CPF, CNPJ, telefone, e-mail, data ou valor, a IA fica desligada. Uma linha só com nomes de pessoas não é percebida: confira o texto antes de enviar.
+- **Chave recusada:** a tela volta para o campo da chave, com o motivo.
 - **Se falhar** (chave errada, sem crédito, sem internet, demora de mais de 2 minutos), o painel continua como estava. O site nunca repete o pedido sozinho, porque cada um pode ser cobrado.
 - **Filtros** ("só de Recife", "sem os cancelados"): a IA manda as palavras do pedido, e o site procura o valor na planilha, no próprio navegador. Se não achar, o painel não muda, e a tela mostra os valores que existem. O painel sempre diz qual filtro está valendo.
 - **Limites:** faz soma, média, contagem, evolução no tempo, comparação e filtro por nome ou grupo. Não faz previsão, nem filtra por número. Para datas, use "De" e "até" no painel.

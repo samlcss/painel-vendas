@@ -1,5 +1,5 @@
 import { normalizeName } from "../mapeamento/sugerir.ts";
-import { type Column, groupKey, isBlank } from "../perfil/perfil.ts";
+import { type Column, groupKey, isBlank, yesOrNo } from "../perfil/perfil.ts";
 import { AiError } from "./ia.ts";
 
 // Filtros pedidos à IA ("só de Recife", "sem os cancelados"). Ela não vê os valores da planilha:
@@ -19,14 +19,34 @@ function valuesOf(column: Column, rows: string[][]): Map<string, string> {
   return values;
 }
 
+const NEGATION = /_(nao|sem|nunca|nem)_/;
+
 // Primeiro o valor igual; sem ele, a palavra inteira dentro do valor ("Maria" acha "Maria Souza").
-function find(values: Map<string, string>, forms: string[]): string[] {
+function find(
+  { yesNo }: Column,
+  values: Map<string, string>,
+  forms: string[],
+): string[] {
+  if (yesNo) {
+    const answers = new Set(forms.map(yesOrNo));
+    answers.delete(null);
+    return answers.size === 1
+      ? [...values.keys()].filter((value) => answers.has(yesOrNo(value)))
+      : [];
+  }
   const equal = forms.map(groupKey).filter((form) => values.has(form));
   if (equal.length > 0) return equal;
-  const words = forms.map(normalizeName).filter((form) => form.length > 2);
-  return [...values.keys()].filter((value) =>
-    words.some((word) => `_${normalizeName(value)}_`.includes(`_${word}_`)),
-  );
+  const words = forms
+    .map((form) => `_${normalizeName(form)}_`)
+    .filter((word) => word.length > 4);
+  return [...values.keys()].filter((value) => {
+    const text = `_${normalizeName(value)}_`;
+    // "Pago" não pode achar "Não pago": é o contrário do pedido.
+    return words.some(
+      (word) =>
+        text.includes(word) && NEGATION.test(text) === NEGATION.test(word),
+    );
+  });
 }
 
 // Lança AiError em vez de ignorar um filtro: um total sem o filtro pedido seria um número errado.
@@ -34,6 +54,7 @@ export function applyFilters(
   filters: unknown,
   columns: Column[],
   rows: string[][],
+  cancelled: string[][] = [], // linhas que o site já tirou do painel
 ): { columns: Column[]; rows: string[][]; text: string } {
   if (!Array.isArray(filters) || filters.length === 0)
     return { columns, rows, text: "" };
@@ -54,18 +75,29 @@ export function applyFilters(
     const words = (Array.isArray(forms) ? forms : []).filter(
       (form) => typeof form === "string" && form.trim() !== "",
     );
-    const asked = columns[index];
+    const asked = typeof index === "number" ? columns[index] : undefined;
     if (!asked || words.length === 0)
       throw new AiError(
         "A IA não entendeu o filtro do seu pedido. Escreva de outro jeito e tente de novo.",
       );
     let column = asked;
-    let found = groups.includes(asked) ? find(valuesIn(asked), words) : [];
+    let found = groups.includes(asked)
+      ? find(asked, valuesIn(asked), words)
+      : [];
+    if (
+      found.length === 0 &&
+      find(asked, valuesOf(asked, cancelled), words).length > 0
+    ) {
+      if (exclude === true) continue; // já estão fora
+      throw new AiError(
+        `As linhas com "${words[0]}" ficam fora deste painel, para não somar venda cancelada. Para escolher o que conta como cancelado, abra "Ajustar" e depois o painel de vendas.`,
+      );
+    }
     if (found.length === 0) {
       // A IA escolhe a coluna só pelo nome e pode errar. Se uma única outra tem o valor, é ela.
       const others = groups
         .filter((other) => other !== asked)
-        .map((other) => ({ other, found: find(valuesIn(other), words) }))
+        .map((other) => ({ other, found: find(other, valuesIn(other), words) }))
         .filter((match) => match.found.length > 0);
       if (others.length === 1) {
         column = others[0].other;

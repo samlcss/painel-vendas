@@ -3,6 +3,7 @@ import {
   AiError,
   askAi,
   checkKey,
+  KeyError,
   MAX_REQUEST,
   PROVIDERS,
   type Provider,
@@ -84,7 +85,7 @@ export function aiSection(
   );
 
   // --- Desligada: escolher a empresa e colar a chave ---
-  function setup(open: boolean): HTMLElement {
+  function setup(open: boolean, problem = ""): HTMLElement {
     const box = el("details", "min-w-0");
     box.open = open;
     box.append(
@@ -147,7 +148,8 @@ export function aiSection(
 
     const error = el("p", "text-danger");
     error.setAttribute("role", "alert");
-    error.hidden = true;
+    error.textContent = problem;
+    error.hidden = problem === "";
     const connect = el("button", `${BUTTON} justify-self-start`, "Ligar a IA");
     const form = el("form", "mt-3 grid gap-4");
     form.addEventListener("submit", (event) => {
@@ -285,11 +287,19 @@ export function aiSection(
       } catch (e) {
         if (stale()) return;
         status.textContent = "";
-        error.textContent = `${
+        const message = `${
           e instanceof AiError
             ? e.message
             : "A IA falhou por um motivo que não conheço. Tente de novo."
         } O painel continua como estava.`;
+        if (e instanceof KeyError) {
+          // Volta para o campo da chave: é lá que se resolve. O pedido escrito continua guardado.
+          on = false;
+          root.replaceChildren(setup(true, message));
+          byId("ai-key").focus();
+          return;
+        }
+        error.textContent = message;
         error.hidden = false;
       } finally {
         clearInterval(timer);

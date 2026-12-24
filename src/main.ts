@@ -161,10 +161,10 @@ function showPanel(
         : columnSummary(columns, opened ? null : rows.length),
       (reply) => {
         const { filters } = (reply ?? {}) as { filters?: unknown };
-        const part = applyFilters(filters, columns, table.rows);
+        const part = applyFilters(filters, columns, table.rows, removed);
         const chosen = planFromAi(reply, part.columns, !opened);
         const missing = missingText(reply, chosen);
-        if (chosen.cards.length === 0)
+        if (chosen.cards.length + chosen.charts.length === 0)
           throw new AiError(
             missing ||
               "A IA não achou nesta planilha o que você pediu. Escreva de outro jeito e tente de novo.",
