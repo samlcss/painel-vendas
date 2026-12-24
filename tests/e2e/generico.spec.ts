@@ -62,8 +62,8 @@ test("soltou, abriu: números, destaques e gráficos, sem nenhuma pergunta", asy
     "Valor total por cidade",
   ]);
   await expect(highlights(page)).toHaveText([
-    /^Maior por dia05\/12\/2026R\$\s100,00 · \d+% do total$/,
-    /^Maior por cidadeRecifeR\$\s150,00 · \d+% do total$/,
+    /^Dia com maior valor total05\/12\/2026R\$\s100,00 · \d+% do total$/,
+    /^Cidade com maior valor totalRecifeR\$\s150,00 · \d+% do total$/,
   ]);
   await expect(page.locator("#dashboard canvas")).toHaveCount(2);
   await expect(page.locator("#mapping")).toBeHidden();
@@ -150,7 +150,7 @@ test("só textos: conta as linhas de cada grupo", async ({ page }) => {
   await drop(page, "nome;turma\r\nAna;A\r\nBia;A\r\nCaio;B\r\n", "a.csv");
   await expect(card(page, "Quantidade de linhas")).toHaveText("3");
   await expect(highlights(page).last()).toHaveText(
-    /^Maior por turmaA2 · \d+% do total$/,
+    /^Turma com maior quantidade de linhasA2 · \d+% do total$/,
   );
 });
 
@@ -306,3 +306,33 @@ test("depois de abrir, a caixa vira uma faixa com o nome do arquivo", async ({
   await expect(page.getByText("Trocar planilha")).toBeVisible();
   await expect(page.getByText("Arraste sua planilha até aqui")).toBeHidden();
 });
+
+// Novembro vai até o dia 28; dezembro para no 10. Só a planilha de vendas diz "Melhor mês".
+for (const [who, heading] of [
+  ["vendedor", "Melhor mês"],
+  ["fornecedor", "Mês com maior valor total"],
+])
+  test(`mês incompleto tem aviso; com ${who}, o destaque diz "${heading}"`, async ({
+    page,
+  }) => {
+    const csv = [
+      `data;${who};valor`,
+      "05/08/2026;Ana;10,00",
+      "30/09/2026;Bia;20,00",
+      "31/10/2026;Ana;90,00",
+      "28/11/2026;Bia;30,00",
+      "10/12/2026;Ana;5,00",
+    ].join("\r\n");
+    await drop(page, csv, "meses.csv");
+    await expect(highlights(page).first()).toContainText(
+      `${heading}outubro de 2026`,
+    );
+    const warning = page.getByText(
+      "Atenção: dezembro de 2026 só tem dados até o dia 10.",
+    );
+    await expect(warning).toBeVisible();
+    await page
+      .getByRole("textbox", { name: "até", exact: true })
+      .fill("2026-11-30");
+    await expect(warning).toHaveCount(0);
+  });

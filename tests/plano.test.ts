@@ -4,6 +4,7 @@ import {
   groupRows,
   limitGroups,
   measure,
+  partialLastMonth,
   rowsInPeriod,
 } from "../src/calculos/generico.ts";
 import type { ReadResult } from "../src/leitura/ler.ts";
@@ -37,7 +38,7 @@ describe("planilhas de assuntos variados: o painel acerta sozinho", () => {
   const planOf = (name: string) => {
     const { header, rows } = files[name];
     const columns = profileColumns(header, rows);
-    const plan = planByRules(columns);
+    const plan = planByRules(columns, rows);
     expect(validatePlan(plan, columns)).toEqual(plan); // as regras só geram planos válidos
     return {
       columns,
@@ -119,8 +120,8 @@ describe("planilhas de assuntos variados: o painel acerta sozinho", () => {
       "bar Categoria sum:2",
       "bar Pago sum:2",
     ]);
-    const plan = planByRules(columns);
     const { rows } = files.despesas;
+    const plan = planByRules(columns, rows);
     const all = rowsInPeriod(undefined, rows.length, "", "");
     expect(
       groupRows(plan.charts[0], columns, rows, all).groups.map((g) => g.label),
@@ -372,13 +373,77 @@ describe("nomes que enganam", () => {
   });
 
   it("data de nascimento não é a data do gráfico se houver outra", () => {
+    const rows = [
+      ["01/01/1990", "05/12/2026", "10"],
+      ["02/02/1980", "06/12/2026", "20"],
+    ];
     const columns = profileColumns(
       ["data_nascimento", "data_compra", "valor"],
-      [
-        ["01/01/1990", "05/12/2026", "10"],
-        ["02/02/1980", "06/12/2026", "20"],
-      ],
+      rows,
     );
-    expect(planByRules(columns).charts[0].by).toBe(1);
+    expect(planByRules(columns, rows).charts[0].by).toBe(1);
+  });
+});
+
+describe("gráfico repetido", () => {
+  const bars = (rows: string[][]) =>
+    planByRules(
+      profileColumns(["cidade", "uf", "valor"], rows),
+      rows,
+    ).charts.map((chart) => chart.by);
+
+  it("cada cidade com a sua UF: fica só o primeiro", () => {
+    expect(
+      bars([
+        ["Recife", "PE", "10"],
+        ["RECIFE", "pe", "20"],
+        ["Natal", "RN", "30"],
+      ]),
+    ).toEqual([0]);
+  });
+
+  it("duas cidades na mesma UF, ou a mesma cidade em duas UFs: ficam os dois", () => {
+    expect(
+      bars([
+        ["Recife", "PE", "10"],
+        ["Olinda", "PE", "20"],
+        ["Natal", "RN", "30"],
+      ]),
+    ).toEqual([0, 1]);
+    // Mesma quantidade de valores nas duas colunas, mas os pares não batem.
+    expect(
+      bars([
+        ["Recife", "PE", "10"],
+        ["Natal", "PE", "20"],
+        ["Natal", "RN", "30"],
+      ]),
+    ).toEqual([0, 1]);
+  });
+
+  it("nada se repete: não dá para saber, ficam os dois", () => {
+    expect(
+      bars([
+        ["Recife", "PE", "10"],
+        ["Natal", "RN", "30"],
+      ]),
+    ).toEqual([0, 1]);
+  });
+});
+
+describe("último mês incompleto", () => {
+  it.each([
+    [
+      "para no dia 16",
+      ["2026-10-30", "2026-11-28", "2026-12-16"],
+      "2026-12-16",
+    ],
+    ["fevereiro inteiro", ["2026-01-31", "2026-02-28"], null],
+    ["só faltam 4 dias", ["2026-11-30", "2026-12-27"], null],
+    ["faltam 5 dias", ["2026-11-30", "2026-12-26"], "2026-12-26"],
+    ["tudo no dia 1º", ["2026-10-01", "2026-11-01", "2026-12-01"], null],
+    ["um mês só", ["2026-12-01", "2026-12-10"], null],
+    ["sem datas", [], null],
+  ])("%s", (_, days, expected) => {
+    expect(partialLastMonth(days)).toBe(expected);
   });
 });

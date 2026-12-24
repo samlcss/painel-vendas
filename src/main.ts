@@ -112,7 +112,7 @@ function showPanel(
     },
     changed !== undefined,
   );
-  const plan = validatePlan(planByRules(columns), columns);
+  const plan = validatePlan(planByRules(columns, rows), columns);
   showGeneric(
     { ...result, rows },
     columns,

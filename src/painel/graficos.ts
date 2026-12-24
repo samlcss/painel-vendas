@@ -20,6 +20,7 @@ export const money = (n: number) =>
 
 const dayLabel = (iso: string) => iso.split("-").reverse().join("/"); // aaaa-mm-dd → dd/mm/aaaa
 const MAX_ALL_LABELS = 10;
+const FADED = 0.5; // barras que não são o destaque: o valor delas está escrito ou na tabela
 const axisMoney = (n: number) => n.toLocaleString("pt-BR");
 
 // Valor curto na ponta da barra: "R$ 112 mil". O valor exato fica no balão e na tabela.
@@ -35,11 +36,13 @@ function shortValue(n: number, format: (n: number) => string): string {
 export interface Chart {
   // goal: linha tracejada da meta (valor igual em todo o eixo); null = sem meta.
   // format: como mostrar o valor (o padrão é em reais).
+  // strong: posição da barra em destaque, com as outras mais claras; null = todas iguais.
   setData(
     categories: string[],
     values: number[],
     goal?: number | null,
     format?: (n: number) => string,
+    strong?: number | null,
   ): void;
   dispose(): void;
 }
@@ -89,7 +92,7 @@ function themeOption(
               color: colors.accent,
               borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0],
             },
-            label: { color: colors.foreground, fontFamily: FONT },
+            label: { color: colors.foreground, fontFamily: FONT, opacity: 1 }, // o texto não clareia com a barra
           }
         : {
             itemStyle: { color: colors.accent },
@@ -202,7 +205,7 @@ function create(
       }),
   });
   return {
-    setData(categories, values, goal = null, format = money) {
+    setData(categories, values, goal = null, format = money, strong = null) {
       chart.setOption({
         tooltip: {
           // Elementos com textContent, nunca texto HTML: o nome do canal vem do CSV.
@@ -224,7 +227,11 @@ function create(
         series: [
           // Linha com um ponto só não aparece: nesse caso, mostra o ponto.
           {
-            data: values,
+            data: values.map((value, i) =>
+              strong === null || i === strong
+                ? value
+                : { value, itemStyle: { opacity: FADED } },
+            ),
             symbol: values.length === 1 ? "circle" : "none",
             ...(horizontal && {
               label: {

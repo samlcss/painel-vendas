@@ -57,6 +57,25 @@ export function rowsInPeriod(
   );
 }
 
+// Último dia com dados, se o último mês parece ter parado no meio (senão a queda do gráfico engana).
+// Só avisa se faltam 5 dias ou mais e os outros meses costumam ir mais longe:
+// planilha com tudo no dia 1º de cada mês não está incompleta.
+export function partialLastMonth(sortedDays: string[]): string | null {
+  const lastDays = new Map<string, string>(); // mês → último dia com dados
+  for (const day of sortedDays) lastDays.set(day.slice(0, 7), day);
+  const last = [...lastDays.values()].pop();
+  if (last === undefined || lastDays.size < 2) return null;
+  const dayOf = (iso: string) => Number(iso.slice(8));
+  const [year, month] = last.split("-").map(Number);
+  const monthLength = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const others = [...lastDays.values()]
+    .slice(0, -1)
+    .map(dayOf)
+    .sort((a, b) => a - b);
+  const usual = others[Math.floor(others.length / 2)];
+  return monthLength - dayOf(last) >= 5 && usual > dayOf(last) ? last : null;
+}
+
 export function measure(
   metric: Metric,
   columns: Column[],

@@ -7,7 +7,7 @@ const MAX_ROWS = 500; // abrir uma tabela com 100 mil linhas travaria a página
 export function dataTable(
   title: string,
   headers: string[],
-  open = "Ver os dados do gráfico em tabela",
+  open = "Ver tabela",
 ): { box: HTMLDetailsElement; update: (rows: string[][]) => void } {
   const box = el("details", "mt-3");
   const summary = el(

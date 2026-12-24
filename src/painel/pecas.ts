@@ -1,4 +1,5 @@
 import { byId, el } from "../dom.ts";
+import { icon } from "../tema.ts";
 
 // Peças comuns ao painel geral (generico.ts) e ao de vendas (tela.ts).
 
@@ -42,10 +43,11 @@ export function chartBox(
   area.setAttribute("aria-label", title);
   const expand = el(
     "button",
-    "no-print shrink-0 rounded-lg border border-border px-2.5 py-1 text-sm font-medium text-primary",
-    "Ampliar",
+    "no-print -mr-2 -mt-1.5 grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-tint hover:text-foreground",
   );
   expand.type = "button";
+  expand.title = "Ampliar";
+  expand.append(icon("M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7"));
   expand.setAttribute("aria-label", `Ampliar o gráfico: ${title}`);
   expand.addEventListener("click", onExpand);
   const head = el("div", "flex items-start justify-between gap-3");

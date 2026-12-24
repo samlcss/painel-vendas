@@ -58,7 +58,7 @@ export function applyTheme(theme: Theme): void {
   document.dispatchEvent(new CustomEvent(THEME_EVENT));
 }
 
-function icon(path: string): SVGSVGElement {
+export function icon(path: string): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   for (const [k, v] of Object.entries({

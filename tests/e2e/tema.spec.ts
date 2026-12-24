@@ -192,9 +192,7 @@ for (const palette of ["padrao", "pastel"] as const) {
       await goal.press("Tab");
       await goal.fill("abc");
       await goal.press("Tab");
-      for (const summary of await dash
-        .getByText("Ver os dados do gráfico")
-        .all())
+      for (const summary of await dash.getByText("Ver tabela").all())
         await summary.click();
       await page.getByText("Detalhes da leitura").click();
       await check("painel");

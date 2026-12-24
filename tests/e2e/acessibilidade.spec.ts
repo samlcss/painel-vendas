@@ -57,7 +57,7 @@ for (const [device, size] of [
     await goal.press("Tab");
     await goal.fill("abc"); // mostra o aviso de erro da meta
     await goal.press("Tab");
-    for (const summary of await dash.getByText("Ver os dados do gráfico").all())
+    for (const summary of await dash.getByText("Ver tabela").all())
       await summary.click(); // abre as tabelas
     expect(await violations(page), "painel").toEqual([]);
   });

@@ -144,7 +144,7 @@ test("na impressão: só o painel, sem controles, e sempre no modo claro", async
     page.getByRole("button", { name: /^Ampliar o gráfico/ }).first(),
   ).toBeHidden();
   await expect(page.getByRole("group", { name: "Metas" })).toBeHidden();
-  await expect(page.getByText("Ver os dados do gráfico").first()).toBeHidden();
+  await expect(page.getByText("Ver tabela").first()).toBeHidden();
   await expect(page.locator("#dashboard")).toBeVisible();
   // O navegador avisa antes de imprimir: o tema vira claro e depois volta.
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));

@@ -4,11 +4,13 @@ import {
   groupRows,
   limitGroups,
   measure,
+  partialLastMonth,
   rowsInPeriod,
 } from "../calculos/generico.ts";
 import { colors, labels } from "../config.ts";
 import { byId, el } from "../dom.ts";
 import type { ReadResult } from "../leitura/ler.ts";
+import { normalizeName } from "../mapeamento/sugerir.ts";
 import type { Column } from "../perfil/perfil.ts";
 import type { ChartSpec, DashboardPlan, Metric } from "../plano/plano.ts";
 import { type Expansion, openExpanded } from "./ampliar.ts";
@@ -23,6 +25,13 @@ const HIGHLIGHTS = 3;
 
 const count = (n: number) => n.toLocaleString("pt-BR");
 const dayText = (iso: string) => iso.split("-").reverse().join("/");
+// "2026-06" → "junho de 2026"
+const monthText = (iso: string) =>
+  new Date(`${iso.slice(0, 7)}-01`).toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 // "Preço unitário" no meio da frase vira "preço unitário"; siglas (UF) ficam.
 const inSentence = (name: string) =>
   /^\p{Lu}\p{Ll}/u.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
@@ -46,13 +55,29 @@ function formatter(metric: Metric, columns: Column[]): (n: number) => string {
 }
 
 function chartTitle(spec: ChartSpec, columns: Column[]): string {
-  const by =
-    spec.kind === "line"
-      ? spec.step === "month"
-        ? "mês"
-        : "dia"
-      : inSentence(columns[spec.by].name);
-  return `${metricLabel(spec.metric, columns)} por ${by}`;
+  return `${metricLabel(spec.metric, columns)} por ${inSentence(byName(spec, columns))}`;
+}
+
+const byName = (spec: ChartSpec, columns: Column[]) =>
+  spec.kind === "bar"
+    ? columns[spec.by].name
+    : spec.step === "month"
+      ? "Mês"
+      : "Dia";
+
+// Vender mais é "melhor"; gastar mais, não. Só diz "melhor" quando a planilha é claramente de vendas.
+function moreIsBetter(metric: Metric, columns: Column[]): boolean {
+  const some = (words: RegExp) =>
+    columns.some(({ name }) => words.test(normalizeName(name)));
+  return (
+    metric.kind === "sum" &&
+    metric.column !== null &&
+    columns[metric.column].money &&
+    some(/venda|vendedor|receita|faturamento/) &&
+    !some(
+      /despesa|gasto|custo|compra|fornecedor|devol|cancel|multa|imposto|prejuizo/,
+    )
+  );
 }
 
 // Filas de três gráficos sem deixar buraco: a sobra vira filas de dois (7 = 3 + 2 + 2).
@@ -150,11 +175,7 @@ export function showGeneric(
     });
     const label = metricLabel(spec.metric, columns);
     const headers = [
-      spec.kind === "line"
-        ? spec.step === "month"
-          ? "Mês"
-          : "Dia"
-        : columns[spec.by].name,
+      byName(spec, columns),
       label,
       ...(spec.metric.kind === "count" ? [] : ["Linhas"]),
     ];
@@ -275,21 +296,28 @@ export function showGeneric(
   });
   keepCharts(drawn.map((item) => item.chart));
 
-  // Em frase (imagem e leitor de tela): "Maior total por cidade: Recife (R$ 10,00)".
-  // No quadro: "Maior por cidade", "Recife", "R$ 10,00 · 40% do total".
+  // Em frase (imagem e leitor de tela): "Cidade com maior total: Recife (R$ 10,00)".
+  // No quadro: "Cidade com maior total", "Recife", "R$ 10,00 · 40% do total".
   function highlight(
     spec: ChartSpec,
     label: string,
     groups: Group[],
     format: (n: number) => string,
-  ): { sentence: string; item: HTMLElement } | null {
+  ): { best: Group; sentence: string; item: HTMLElement } | null {
     const named = groups.filter((group) => group.label !== BLANK);
     if (named.length < 2) return null;
     const best = named.reduce((a, b) => (b.value > a.value ? b : a));
     if (named.every((group) => group.value === best.value)) return null;
-    const by = chartTitle(spec, columns).slice(label.length);
-    const where = spec.kind === "line" ? dayText(best.label) : best.label;
-    const what = label[0].toLowerCase() + label.slice(1);
+    const heading =
+      spec.kind === "line" && moreIsBetter(spec.metric, columns)
+        ? `Melhor ${inSentence(byName(spec, columns))}`
+        : `${byName(spec, columns)} com maior ${inSentence(label)}`;
+    const where =
+      spec.kind === "bar"
+        ? best.label
+        : spec.step === "month"
+          ? monthText(best.label)
+          : dayText(best.label);
     const total = groups.reduce((sum, group) => sum + group.value, 0);
     // Fatia do total só faz sentido em soma sem negativos.
     const share =
@@ -298,12 +326,13 @@ export function showGeneric(
         : "";
     const item = el("li", "min-w-0");
     item.append(
-      el("p", "text-sm text-muted", `Maior${by}`),
+      el("p", "text-sm text-muted", heading),
       el("p", "break-words text-xl font-semibold", where),
       el("p", "text-sm", `${format(best.value)}${share}`),
     );
     return {
-      sentence: `Maior ${what}${by}: ${where} (${format(best.value)}).`,
+      best,
+      sentence: `${heading}: ${where} (${format(best.value)}).`,
       item,
     };
   }
@@ -341,6 +370,11 @@ export function showGeneric(
         ? "Nenhuma linha neste período."
         : `${dayText(inside[0])} a ${dayText(inside[inside.length - 1])}`;
 
+    const partial = line?.step === "month" ? partialLastMonth(inside) : null;
+    const partialText = partial
+      ? `Atenção: ${monthText(partial)} só tem dados até o dia ${Number(partial.slice(8))}.`
+      : "";
+
     const found: NonNullable<ReturnType<typeof highlight>>[] = [];
     for (const item of drawn) {
       const { spec, name, label, format, area, caption, headers } = item;
@@ -353,6 +387,7 @@ export function showGeneric(
       const captionFor = (max: number, hidden: number) => {
         if (cut > 0)
           return `Mostrando os ${count(groups.length)} mais recentes.`;
+        if (spec.kind === "line") return partialText;
         if (hidden === 0) return "";
         const rest =
           spec.metric.kind === "avg"
@@ -363,11 +398,17 @@ export function showGeneric(
       const small = limit(SHOWN);
       const large = limit(SHOWN_LARGE);
       caption.textContent = captionFor(SHOWN, small.hidden);
+      const best = highlight(spec, label, groups, format);
+      if (best) found.push(best);
+      // Os gráficos mostram o começo desta lista: a posição vale para os dois tamanhos.
+      const strong =
+        best && spec.kind === "bar" ? groups.indexOf(best.best) : null;
       item.chart.setData(
         small.shown.map((g) => g.label),
         small.shown.map((g) => g.value),
         null,
         format,
+        strong,
       );
       const tableRows = groups.map((g) => [
         spec.kind === "line" ? dayText(g.label) : g.label,
@@ -382,12 +423,11 @@ export function showGeneric(
         values: large.shown.map((g) => g.value),
         goal: null,
         format,
+        strong,
         caption: captionFor(SHOWN_LARGE, large.hidden),
         headers,
         rows: tableRows,
       };
-      const best = highlight(spec, label, groups, format);
-      if (best) found.push(best);
       area.setAttribute(
         "aria-label",
         [
@@ -400,6 +440,7 @@ export function showGeneric(
     }
     const top3 = found.slice(0, HIGHLIGHTS);
     sentences = top3.map(({ sentence }) => sentence);
+    if (partialText) sentences.push(partialText);
     highlights.replaceChildren(...top3.map(({ item }) => item));
     highlightsBox.hidden = top3.length === 0;
     const alone = !mainBox || highlightsBox.hidden;

@@ -1,5 +1,5 @@
 import { normalizeName } from "../mapeamento/sugerir.ts";
-import type { Column } from "../perfil/perfil.ts";
+import { type Column, groupKey, isBlank } from "../perfil/perfil.ts";
 import {
   type ChartSpec,
   type DashboardPlan,
@@ -47,8 +47,33 @@ function monthsOrDays(days: string[]): "day" | "month" {
     : "day";
 }
 
+// Cidade e UF, quando cada cidade tem a sua UF: os dois gráficos teriam as mesmas barras.
+function sameGroups(a: Column, b: Column, rows: string[][]): boolean {
+  // Sem repetição não há prova: numa lista curta, todo valor forma par com outro.
+  if (a.distinct !== b.distinct || a.distinct >= rows.length - a.empty)
+    return false;
+  const key = (row: string[], { index }: Column) => {
+    const cell = (row[index] ?? "").trim();
+    return isBlank(cell) ? "" : groupKey(cell);
+  };
+  const forward = new Map<string, string>();
+  const backward = new Map<string, string>();
+  for (const row of rows) {
+    const x = key(row, a);
+    const y = key(row, b);
+    if ((forward.get(x) ?? y) !== y || (backward.get(y) ?? x) !== x)
+      return false;
+    forward.set(x, y);
+    backward.set(y, x);
+  }
+  return true;
+}
+
 // Sem IA: decide o painel só com regras fixas, a partir do perfil das colunas.
-export function planByRules(columns: Column[]): DashboardPlan {
+export function planByRules(
+  columns: Column[],
+  rows: string[][],
+): DashboardPlan {
   const numbers = columns
     .filter(
       (c) =>
@@ -81,7 +106,11 @@ export function planByRules(columns: Column[]): DashboardPlan {
     );
     if (text) usable.push(text);
   }
-  for (const { index } of usable)
+  const chosen: Column[] = [];
+  for (const column of usable)
+    if (!chosen.some((other) => sameGroups(other, column, rows)))
+      chosen.push(column);
+  for (const { index } of chosen)
     charts.push({ kind: "bar", by: index, metric });
 
   return {
