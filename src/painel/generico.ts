@@ -13,6 +13,7 @@ import type { ReadResult } from "../leitura/ler.ts";
 import { normalizeName } from "../mapeamento/sugerir.ts";
 import type { Column } from "../perfil/perfil.ts";
 import type { ChartSpec, DashboardPlan, Metric } from "../plano/plano.ts";
+import { icon } from "../tema.ts";
 import { type Expansion, openExpanded } from "./ampliar.ts";
 import { composeImage, downloadPng } from "./exportar.ts";
 import { barChart, horizontalBarChart, lineChart, money } from "./graficos.ts";
@@ -398,6 +399,16 @@ export function showGeneric(
       const small = limit(SHOWN);
       const large = limit(SHOWN_LARGE);
       caption.textContent = captionFor(SHOWN, small.hidden);
+      // Sem este aviso, a queda no fim da linha parece uma queda de verdade: não pode passar batido.
+      const warn = spec.kind === "line" && partialText !== "";
+      caption.className = warn
+        ? "mt-2 flex items-center gap-2 rounded-lg border-2 border-goal bg-surface px-3 py-2 font-semibold text-foreground"
+        : "text-sm text-muted";
+      if (warn) {
+        const sign = icon("M12 3 2 20h20L12 3ZM12 10v4M12 17v.01");
+        sign.classList.add("shrink-0", "text-goal");
+        caption.prepend(sign);
+      }
       const best = highlight(spec, label, groups, format);
       if (best) found.push(best);
       // Os gráficos mostram o começo desta lista: a posição vale para os dois tamanhos.
