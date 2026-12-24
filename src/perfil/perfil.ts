@@ -141,8 +141,9 @@ export function prettyName(raw: string, index: number): string {
 }
 
 // "Loja", "LOJA" e " loja " são o mesmo grupo.
+// toLowerCase e não toLocaleLowerCase: em português o resultado é igual, e em 100 mil linhas é bem mais rápido.
 export const groupKey = (cell: string) =>
-  cell.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+  cell.trim().replace(/\s+/g, " ").toLowerCase();
 
 const MONTHS = [
   "jan",

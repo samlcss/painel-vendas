@@ -25,7 +25,9 @@ const SHOWN = 10;
 const SHOWN_LARGE = 30; // na janela "Ampliar" cabem mais nomes
 const HIGHLIGHTS = 3;
 
-const count = (n: number) => n.toLocaleString("pt-BR");
+const COUNT = new Intl.NumberFormat("pt-BR");
+const DECIMAL = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+const count = (n: number) => COUNT.format(n);
 const dayText = (iso: string) => iso.split("-").reverse().join("/");
 // "2026-06" → "junho de 2026"
 const monthText = (iso: string) =>
@@ -52,8 +54,7 @@ function formatter(metric: Metric, columns: Column[]): (n: number) => string {
   const column = metric.column === null ? null : columns[metric.column];
   if (column?.money) return money;
   const suffix = column?.percent ? "%" : "";
-  return (n) =>
-    `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}${suffix}`;
+  return (n) => `${DECIMAL.format(n)}${suffix}`;
 }
 
 function chartTitle(spec: ChartSpec, columns: Column[]): string {

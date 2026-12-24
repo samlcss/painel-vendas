@@ -15,8 +15,12 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-export const money = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+// Um formatador só: toLocaleString cria outro a cada número, e uma tabela pode ter milhares.
+const BRL = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
+export const money = (n: number) => BRL.format(n);
 
 const dayLabel = (iso: string) => iso.split("-").reverse().join("/"); // aaaa-mm-dd → dd/mm/aaaa
 const MAX_ALL_LABELS = 10;
