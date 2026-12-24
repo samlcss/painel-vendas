@@ -1,14 +1,29 @@
+import {
+  distinctValues,
+  matchingValues,
+  withoutCancelled,
+} from "./calculos/vendas.ts";
 import { labels } from "./config.ts";
 import { byId } from "./dom.ts";
 import "./estilo.css";
 import { mountDropZone } from "./leitura/caixa.ts";
 import type { ReadResult } from "./leitura/ler.ts";
 import { renderSummary } from "./leitura/resumo.ts";
+import { parseNumberBR } from "./leitura/valores.ts";
 import type { Mapping } from "./mapeamento/campos.ts";
 import { headerSignature, loadMapping } from "./mapeamento/memoria.ts";
 import { suggestMapping } from "./mapeamento/sugerir.ts";
 import { showMapping } from "./mapeamento/tela.ts";
-import { hideDashboard, showDashboard } from "./painel/tela.ts";
+import { renderAdjust } from "./painel/ajustar.ts";
+import { showGeneric } from "./painel/generico.ts";
+import { money } from "./painel/graficos.ts";
+import { loadCancelled } from "./painel/opcoes.ts";
+import { hideDashboard } from "./painel/pecas.ts";
+import { showDashboard } from "./painel/tela.ts";
+import { type Table, unpivotPeriods } from "./perfil/meses.ts";
+import { type Column, profileColumns, type Role } from "./perfil/perfil.ts";
+import { validatePlan } from "./plano/plano.ts";
+import { planByRules } from "./plano/regras.ts";
 import { applyTheme, loadTheme, mountThemeControls } from "./tema.ts";
 
 const theme = loadTheme(matchMedia("(prefers-color-scheme: dark)").matches);
@@ -18,25 +33,112 @@ mountThemeControls(theme);
 byId("title").textContent = labels.title;
 byId("subtitle").textContent = labels.subtitle;
 
-function showResult(result: ReadResult, mapping: Mapping): void {
-  renderSummary(result, mapping, () => {
-    byId("summary").hidden = true;
-    hideDashboard();
-    showMapping(result, mapping, (chosen) => showResult(result, chosen));
-  });
+// --- Painel de vendas: só abre quando a pessoa pede, em "Ajustar" ---
+function showSales(result: ReadResult, mapping: Mapping): void {
+  renderSummary(
+    result,
+    mapping,
+    () => askMapping(result, mapping),
+    () => showPanel(result),
+  );
   showDashboard(result, mapping, headerSignature(result.header)); // por último: leva o foco
 }
 
+function askMapping(result: ReadResult, initial: Mapping): void {
+  byId("summary").hidden = true;
+  hideDashboard();
+  showMapping(result, initial, (chosen) => showSales(result, chosen));
+}
+
 // Formato já conhecido abre direto; formato novo pergunta (com a sugestão pronta).
-mountDropZone((result) => {
-  document.body.dataset.estado = "arquivo"; // esconde a apresentação inicial
+function openSales(result: ReadResult, suggested: Mapping): void {
   const saved = loadMapping(
     headerSignature(result.header),
     result.header.length,
   );
-  if (saved) showResult(result, saved);
-  else
-    showMapping(result, suggestMapping(result.header), (chosen) =>
-      showResult(result, chosen),
+  if (saved) showSales(result, saved);
+  else askMapping(result, suggested);
+}
+
+// Venda cancelada não é venda: os dois painéis precisam mostrar o mesmo total.
+function splitCancelled(result: ReadResult, status: number | null) {
+  if (status === null) return { kept: result.rows, removed: [] };
+  const cancelled =
+    loadCancelled(headerSignature(result.header)) ??
+    matchingValues(distinctValues(result.rows, status), "cancelled");
+  return withoutCancelled(result.rows, status, cancelled);
+}
+
+function cancelledWarning(removed: string[][], value: Column): string {
+  if (removed.length === 0) return "";
+  const total = removed.reduce(
+    (sum, row) =>
+      sum + (parseNumberBR(row[value.index] ?? "", value.decimal) ?? 0),
+    0,
+  );
+  return `Linhas canceladas fora do painel: ${removed.length.toLocaleString("pt-BR")} (${money(total)}).`;
+}
+
+// --- Painel geral: abre sozinho, sem perguntas ---
+function showPanel(
+  result: ReadResult,
+  overrides: ReadonlyMap<number, Role> = new Map(),
+  changed?: number, // coluna que a pessoa acabou de mudar em "Ajustar"
+): void {
+  // As colunas confirmadas no painel de vendas valem aqui também: os totais precisam bater.
+  const suggested =
+    loadMapping(headerSignature(result.header), result.header.length) ??
+    suggestMapping(result.header);
+  const looksLikeSales =
+    suggested.date !== null &&
+    suggested.value !== null &&
+    suggested.channel !== null;
+  const { kept: rows, removed } = splitCancelled(
+    result,
+    looksLikeSales ? suggested.status : null,
+  );
+  const original: Table = { header: result.header, rows };
+  let table = original;
+  let columns = profileColumns(table.header, rows, overrides);
+  // Um mês por coluna: abre em linhas. A decisão não depende do que a pessoa mudou em "Ajustar".
+  if (!looksLikeSales) {
+    const opened = unpivotPeriods(
+      original,
+      overrides.size > 0 ? profileColumns(result.header, rows) : columns,
     );
+    if (opened) {
+      table = opened;
+      columns = profileColumns(table.header, table.rows, overrides);
+    }
+  }
+  const warning =
+    suggested.value === null
+      ? ""
+      : cancelledWarning(removed, columns[suggested.value]);
+  renderAdjust(
+    result,
+    columns,
+    {
+      onRole: (column, role) =>
+        showPanel(result, new Map(overrides).set(column, role), column),
+      onSheet: openSheet,
+      onSales: looksLikeSales ? () => openSales(result, suggested) : null,
+    },
+    changed !== undefined,
+  );
+  const plan = validatePlan(planByRules(columns, table.rows), columns);
+  showGeneric(
+    { ...result, ...table },
+    columns,
+    plan,
+    warning,
+    changed === undefined,
+    table === original ? undefined : original,
+  );
+  if (changed !== undefined) byId(`role-${changed}`).focus();
+}
+
+const { openSheet } = mountDropZone((result) => {
+  document.body.dataset.estado = "arquivo"; // esconde a apresentação inicial
+  showPanel(result);
 });

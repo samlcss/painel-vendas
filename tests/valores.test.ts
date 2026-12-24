@@ -17,6 +17,10 @@ describe("parseNumberBR", () => {
     ["1.249", 1249], // milhar brasileiro (limite documentado em valores.ts)
     ["-1.249,90", -1249.9],
     ["R$ 1.249,90", 1249.9],
+    ["-R$ 5,00", -5],
+    ["R$ -5,00", -5],
+    ["(10,00)", -10],
+    ["R$ (1.249,90)", -1249.9],
     [" 10,00 ", 10],
   ])("%s → %s", (text, expected) => {
     expect(parseNumberBR(text)).toBe(expected);
@@ -28,6 +32,9 @@ describe("parseNumberBR", () => {
     "1,2,3",
     "1.249,90,1",
     "--5",
+    "-R$ -5",
+    "(-5)",
+    "(11) 98888-7777",
     "1e5",
     "10 reais",
     "cancelado",
@@ -52,6 +59,18 @@ describe("parseDateBR", () => {
     );
   });
 
+  it("lê aaaa-mm-dd (ISO), com e sem hora", () => {
+    expect(parseDateBR("2026-12-05")?.toISOString()).toBe(
+      "2026-12-05T00:00:00.000Z",
+    );
+    expect(parseDateBR("2026-12-05 14:30")?.toISOString()).toBe(
+      "2026-12-05T14:30:00.000Z",
+    );
+    expect(parseDateBR("2026-12-05T14:30:15")?.toISOString()).toBe(
+      "2026-12-05T14:30:15.000Z",
+    );
+  });
+
   it("aceita dia e mês com um dígito", () => {
     expect(parseDateBR("5/1/2026")?.toISOString()).toBe(
       "2026-01-05T00:00:00.000Z",
@@ -63,7 +82,11 @@ describe("parseDateBR", () => {
     "31/02/2026", // dia que não existe
     "29/02/2026", // 2026 não é bissexto
     "05/12/26", // ano com 2 dígitos
-    "2026-12-05",
+    "2026-02-30", // ISO com dia que não existe
+    "2026-13-05", // ISO com mês 13
+    "26-12-05", // ISO com ano de 2 dígitos
+    "2026/12/05", // ano primeiro com barra: formato não aceito
+    "2026-12-05 25:00",
     "05/12/2026 25:00",
     "05/12/2026 10:75",
     "",

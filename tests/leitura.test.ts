@@ -157,6 +157,30 @@ describe("outros casos de leitura", () => {
     expect(result.ignoredByReason).toEqual({ [REASON.total]: 1 });
   });
 
+  it.each([
+    [
+      "subtotal no meio",
+      "setor;v\r\nA;10\r\nSubtotal;10\r\nB;5\r\n",
+      ["A", "B"],
+    ],
+    ["subtotal com tudo cheio", "s;a;b\r\nA;1;2\r\nSub-total A;1;2\r\n", ["A"]],
+    ["subtotal na 2ª coluna", "s;i;v\r\nA;x;1\r\nA;Subtotal;1\r\n", ["A"]],
+    ["subtotal do Excel", "uf;i;v\r\nSP;x;1\r\nSP Total;;1\r\n", ["SP"]],
+    [
+      "total e rodapé",
+      "s;a;b\r\nA;1;2\r\nTotal;1;2\r\nEmitido hoje;;\r\n",
+      ["A", "Emitido hoje"],
+    ],
+    [
+      "nome que termina em Total",
+      "s;i;v\r\nPosto Total;x;1\r\n",
+      ["Posto Total"],
+    ],
+  ])("linhas de total não entram na soma: %s", (_, csv, kept) => {
+    const { rows } = readCsv("a.csv", text(csv));
+    expect(rows.map((row) => row[0])).toEqual(kept);
+  });
+
   it("mantém < e > do CSV como texto puro", () => {
     const result = readCsv(
       "a.csv",

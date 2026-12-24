@@ -1,4 +1,8 @@
-import { parseDateBR, parseNumberBR } from "../leitura/valores.ts";
+import {
+  columnDecimal,
+  parseDateBR,
+  parseNumberBR,
+} from "../leitura/valores.ts";
 import type { Mapping } from "../mapeamento/campos.ts";
 import { normalizeName } from "../mapeamento/sugerir.ts";
 
@@ -48,10 +52,11 @@ export function prepareSales(
     invalidLines: 0,
   };
   let cancelledCents = 0;
+  const decimal = value === null ? null : columnDecimal(rows, value);
 
   for (const row of rows) {
     const day = parseDateBR(cell(row, date));
-    const amount = parseNumberBR(cell(row, value));
+    const amount = parseNumberBR(cell(row, value), decimal);
     if (!day || amount === null) {
       result.invalidLines++;
       continue;
@@ -170,6 +175,20 @@ export function matchingValues(
   kind: keyof typeof GUESS,
 ): string[] {
   return values.filter((value) => GUESS[kind].test(normalizeName(value)));
+}
+
+// Para o painel geral: separa as linhas canceladas das que contam.
+export function withoutCancelled(
+  rows: string[][],
+  status: number,
+  cancelled: string[],
+): { kept: string[][]; removed: string[][] } {
+  const names = new Set(cancelled.map(normalizeName).filter(Boolean));
+  const kept: string[][] = [];
+  const removed: string[][] = [];
+  for (const row of rows)
+    (names.has(normalizeName(cell(row, status))) ? removed : kept).push(row);
+  return { kept, removed };
 }
 
 // Só as linhas entre os dois dias (aaaa-mm-dd, inclusive). Texto vazio = sem limite.

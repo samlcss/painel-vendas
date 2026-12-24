@@ -27,6 +27,7 @@ import {
 } from "./graficos.ts";
 import { createGoalsForm, renderProgress } from "./metas-tela.ts";
 import { loadCancelled, saveCancelled } from "./opcoes.ts";
+import { chartBox, hideDashboard, keepCharts, stat } from "./pecas.ts";
 import { dataTable } from "./tabela.ts";
 
 // Limites só da tela (os totais e as somas nunca são cortados).
@@ -35,59 +36,6 @@ const CHANNELS_SHOWN = 10; // mais que isso fica ilegível, principalmente no ce
 const MAX_CHANNELS_OK = 50; // acima disso é provável que a coluna Canal esteja errada
 const MAX_SEGMENTS = 50;
 const SEGMENTS_SHOWN = 10;
-
-let charts: { dispose(): void }[] = [];
-
-// Descarta os gráficos (e seus observadores) e esconde o painel.
-export function hideDashboard(): void {
-  for (const chart of charts) chart.dispose();
-  charts = [];
-  byId("dashboard").hidden = true;
-}
-
-// Rótulo e valor, nesta ordem (os testes e leitores de tela leem "Pedidos" e depois o número).
-function stat(
-  title: string,
-  valueClass: string,
-): { box: HTMLElement; value: HTMLElement } {
-  const value = el("p", valueClass);
-  const box = el("div", "");
-  box.append(el("p", "text-sm text-muted", title), value);
-  return { box, value };
-}
-
-function chartBox(
-  title: string,
-  flat: boolean,
-  onExpand: () => void,
-): {
-  box: HTMLElement;
-  area: HTMLElement;
-  caption: HTMLElement;
-} {
-  const caption = el("p", "text-sm text-muted");
-  const area = el("div", "mt-2 h-72 w-full");
-  area.setAttribute("role", "img");
-  area.setAttribute("aria-label", title);
-  const expand = el(
-    "button",
-    "no-print shrink-0 rounded-lg border border-border px-2.5 py-1 text-sm font-medium text-primary",
-    "Ampliar",
-  );
-  expand.type = "button";
-  expand.setAttribute("aria-label", `Ampliar o gráfico: ${title}`);
-  expand.addEventListener("click", onExpand);
-  const head = el("div", "flex items-start justify-between gap-3");
-  head.append(el("h3", "text-lg font-semibold", title), expand);
-  const box = el(
-    "div",
-    flat
-      ? "min-w-0"
-      : "min-w-0 rounded-2xl border border-border bg-surface p-5",
-  );
-  box.append(head, caption, area);
-  return { box, area, caption };
-}
 
 // Cartões e gráficos (CLAUDE.md, seção 4.3). Os números vêm de src/calculos/ (funções puras).
 export function showDashboard(
@@ -282,7 +230,7 @@ export function showDashboard(
     const extra = compare.exportInfo();
     const canvas = composeImage(
       {
-        title: labels.title,
+        title: labels.salesTitle,
         period: revenuePeriod.textContent ?? "",
         stats: [
           {
@@ -326,7 +274,7 @@ export function showDashboard(
   const dayChart = lineChart(dayBox.area);
   const channelChart = barChart(channelBox.area);
   const monthlyChart = monthChart(monthBox.area);
-  charts = [dayChart, channelChart, monthlyChart, compare];
+  keepCharts([dayChart, channelChart, monthlyChart, compare]);
 
   function describe(title: string, parts: string[]): string {
     return [title, ...parts].join(". ");

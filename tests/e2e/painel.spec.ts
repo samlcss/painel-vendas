@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { generateSales, toCsv } from "../../tools/gerar_amostras.ts";
+import { confirmMapping, openSales } from "./ajuda.ts";
 
 const csv = (content: string) => ({
   name: "vendas.csv",
@@ -8,8 +9,6 @@ const csv = (content: string) => ({
 });
 const drop = (page: Page, content: string) =>
   page.locator("#file-input").setInputFiles(csv(content));
-const confirmMapping = (page: Page) =>
-  page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
 const card = (page: Page, title: string) =>
   page.locator(`#dashboard p:text-is("${title}") + p`);
 
@@ -93,7 +92,8 @@ test("a escolha dos status fica lembrada para o mesmo formato", async ({
   await page.getByLabel("cancelado", { exact: true }).uncheck();
 
   await page.reload();
-  await drop(page, SMALL); // mapeamento lembrado: abre direto no painel
+  await drop(page, SMALL);
+  await openSales(page); // mapeamento lembrado: não pergunta de novo
   await expect(card(page, "Faturamento")).toHaveText(/^R\$\s1\.400,00$/);
   await expect(page.getByLabel("cancelado", { exact: true })).not.toBeChecked();
 });
@@ -209,14 +209,16 @@ test("grande.csv: o painel aparece em menos de 3 s", async ({ page }) => {
   const started = Date.now();
   await confirmMapping(page);
   await expect(card(page, "Pedidos")).not.toHaveText("", { timeout: 15_000 });
-  expect(Date.now() - started).toBeLessThan(3000);
+  const ms = Date.now() - started;
+  console.log(`painel de vendas, 100 mil linhas em ${ms} ms`);
+  expect(ms).toBeLessThan(3000);
 });
 
 test.describe("tabelas de dados (alternativa em texto dos gráficos)", () => {
   test("abre só com o teclado e traz os mesmos números", async ({ page }) => {
     await drop(page, SMALL);
     await confirmMapping(page);
-    const summary = page.getByText("Ver os dados do gráfico", {
+    const summary = page.getByText("Ver tabela", {
       exact: false,
     });
     await expect(summary).toHaveCount(3);
@@ -238,7 +240,7 @@ test.describe("tabelas de dados (alternativa em texto dos gráficos)", () => {
   test("acompanha o filtro de período e os cancelados", async ({ page }) => {
     await drop(page, SMALL);
     await confirmMapping(page);
-    await page.getByText("Ver os dados do gráfico").first().click();
+    await page.getByText("Ver tabela").first().click();
     const table = page.getByRole("table", { name: "Faturamento por dia" });
     await page.locator("#dashboard").getByLabel("De").fill("2026-12-06");
     await expect(table.getByRole("row")).toHaveCount(2);
@@ -249,7 +251,7 @@ test.describe("tabelas de dados (alternativa em texto dos gráficos)", () => {
   test("canal com HTML aparece como texto na tabela", async ({ page }) => {
     await drop(page, "data;canal;valor\r\n05/12/2026;<b>x</b>;10,00\r\n");
     await confirmMapping(page);
-    await page.getByText("Ver os dados do gráfico").nth(1).click();
+    await page.getByText("Ver tabela").nth(1).click();
     const table = page.getByRole("table", { name: "Faturamento por canal" });
     await expect(table).toContainText("<b>x</b>");
     await expect(page.locator("#dashboard b")).toHaveCount(0);
@@ -265,6 +267,7 @@ test("no celular não aparece barra de rolagem horizontal", async ({ page }) => 
         document.documentElement.clientWidth,
     );
   await drop(page, SMALL);
+  await openSales(page);
   await expect(
     page.getByRole("heading", { name: "Quais colunas são quais?" }),
   ).toBeVisible();
@@ -325,7 +328,7 @@ test.describe("coluna errada (canal ou segmento com valores demais)", () => {
         .getByText(/Confira se a coluna Canal está certa/),
     ).toBeVisible();
 
-    await page.getByText("Ver os dados do gráfico").nth(1).click();
+    await page.getByText("Ver tabela").nth(1).click();
     const table = page.getByRole("table", { name: "Faturamento por canal" });
     await expect(table.getByRole("row")).toHaveCount(501); // cabeçalho + 500
     await expect(
@@ -396,7 +399,7 @@ test.describe("coluna errada (canal ou segmento com valores demais)", () => {
     });
     expect(Date.now() - started).toBeLessThan(10_000); // CI é mais lento que o computador
     // Ainda responde: abre a tabela (limitada) sem travar.
-    await page.getByText("Ver os dados do gráfico").nth(1).click();
+    await page.getByText("Ver tabela").nth(1).click();
     await expect(
       page.getByText("Mostrando 500 de 100.000 linhas."),
     ).toBeVisible({ timeout: 3000 });

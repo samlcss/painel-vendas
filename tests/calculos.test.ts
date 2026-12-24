@@ -396,3 +396,28 @@ describe("limitChannels (gráfico com poucos canais legíveis)", () => {
     expect(Math.round(sum)).toBe(300);
   });
 });
+
+describe("ponto decimal no painel de vendas", () => {
+  const simple: Mapping = {
+    date: 0,
+    channel: 1,
+    value: 2,
+    order: null,
+    type: null,
+    segment: null,
+    status: null,
+  };
+  const none = { cancelledStatuses: [], rentalTypes: [] };
+  const totalOf = (lines: string[][]) =>
+    totals(prepareSales(lines, simple, none).sales).total;
+
+  it("1.249 num arquivo com ponto decimal é 1,249, igual ao painel geral", () => {
+    const lines = ["0.5", "10.25", "1.249"].map((v) => ["05/12/2026", "A", v]);
+    expect(totalOf(lines)).toBe(12); // 0,50 + 10,25 + 1,25
+  });
+
+  it("na dúvida, outra coluna decide; sem pista nenhuma, 1.249 é milhar", () => {
+    expect(totalOf([["05/12/2026", "A", "1.249", "0.5"]])).toBe(1.25);
+    expect(totalOf([["05/12/2026", "A", "1.249"]])).toBe(1249);
+  });
+});

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { confirmMapping, openSales } from "./ajuda.ts";
 
 const drop = (page: Page, content: string) =>
   page.locator("#file-input").setInputFiles({
@@ -6,8 +7,6 @@ const drop = (page: Page, content: string) =>
     mimeType: "text/csv",
     buffer: Buffer.from(content),
   });
-const confirmMapping = (page: Page) =>
-  page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
 
 // Conferido à mão (último dia: 02/12, mês: dezembro):
 //  30/11 B2C 100 | 01/12 B2C 200 | 01/12 B2B 300 | 02/12 b2c 50
@@ -112,7 +111,8 @@ test("a meta digitada continua lá depois de recarregar a página", async ({
   await goal(page, "Meta mensal — Loja toda").press("Tab");
 
   await page.reload();
-  await drop(page, FILE); // mapeamento lembrado: abre direto no painel
+  await drop(page, FILE);
+  await openSales(page); // mapeamento lembrado: não pergunta de novo
   await expect(goal(page, "Meta mensal — Loja toda")).toHaveValue("1.000,00");
   await expect(page.locator("#dashboard")).toContainText(
     /Mês 12\/2026: R\$\s550,00 de R\$\s1\.000,00/,
@@ -141,6 +141,7 @@ test("valor inválido: avisa, não guarda e não muda o painel", async ({
   );
   await page.reload();
   await drop(page, FILE);
+  await openSales(page);
   await expect(goal(page, "Meta mensal — Loja toda")).toHaveValue("1.000,00");
 });
 

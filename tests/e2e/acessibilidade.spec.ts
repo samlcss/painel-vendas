@@ -34,6 +34,15 @@ for (const [device, size] of [
     expect(await violations(page), "mensagem de erro").toEqual([]);
 
     await drop(page, toCsv(generateSales(300, 1)));
+    await page.getByText("Ajustar", { exact: true }).click();
+    for (const table of await page
+      .getByText(/^Ver (os dados|a planilha)/)
+      .all())
+      await table.click();
+    expect(await violations(page), "painel geral").toEqual([]);
+    await page
+      .getByRole("button", { name: "Abrir o painel de vendas" })
+      .click();
     await page
       .getByRole("heading", { name: "Quais colunas são quais?" })
       .waitFor();
@@ -48,7 +57,7 @@ for (const [device, size] of [
     await goal.press("Tab");
     await goal.fill("abc"); // mostra o aviso de erro da meta
     await goal.press("Tab");
-    for (const summary of await dash.getByText("Ver os dados do gráfico").all())
+    for (const summary of await dash.getByText("Ver tabela").all())
       await summary.click(); // abre as tabelas
     expect(await violations(page), "painel").toEqual([]);
   });

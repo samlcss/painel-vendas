@@ -1,17 +1,17 @@
-# REVISAO.md — Guia para a IA revisora
+# REVISAO.md — Guia da revisão
 
-> Você é a **revisora** deste projeto. Outra IA (Claude Code) escreve o código.
-> Seu trabalho é **ler o pull request da etapa e apontar problemas**. Você **não** altera nenhum arquivo.
+> Use este guia na passada de revisão, depois de terminar o código da etapa. Leia como se outra pessoa tivesse escrito.
+> O trabalho é **ler o diff da etapa e apontar problemas**. **Não** altere nenhum arquivo nesta passada.
 > Leia o `CLAUDE.md` antes, para entender o projeto e as decisões já fechadas.
 
 ## Como revisar
 
-1. Leia a descrição do pull request e a etapa correspondente no `CLAUDE.md` (seção 8).
+1. Leia a etapa correspondente no `CLAUDE.md` (seção 8).
 2. Confira se a etapa cumpre o critério de "pronto quando".
 3. Revise o diff `main...etapa-N-...` com a lista abaixo.
 4. Responda no formato da seção "Formato da resposta".
 
-Não sugira trocar decisões fechadas (tudo no navegador, TypeScript + Vite, Tailwind, Biome, Papa Parse, ECharts, GitHub Pages),
+Não sugira trocar decisões fechadas (tudo no navegador, TypeScript + Vite, Tailwind, Biome, Papa Parse, read-excel-file, ECharts, GitHub Pages),
 a menos que exista um problema grave. Nesse caso, explique o problema.
 
 ## O que verificar
@@ -22,7 +22,8 @@ a menos que exista um problema grave. Nesse caso, explique o problema.
 - Conteúdo do CSV nunca vai para `innerHTML`, `outerHTML`, `insertAdjacentHTML` ou atributos `on*`.
 - Content-Security-Policy presente e sem `unsafe-eval`.
 - Limite de 30 MB conferido **antes** de ler o arquivo.
-- Arquivo binário (ZIP, `.xlsx` renomeado) recusado pelos primeiros bytes, não só pela extensão.
+- Tipo real conferido pelos primeiros bytes: `.csv` precisa ser texto e `.xlsx` precisa ser ZIP.
+- Tamanho descompactado do `.xlsx` conferido antes de abrir (bomba ZIP).
 - Limites de colunas e linhas aplicados.
 - Nenhum CSV real commitado. `amostras/` no `.gitignore`.
 
@@ -32,6 +33,7 @@ a menos que exista um problema grave. Nesse caso, explique o problema.
 - Windows-1252 e UTF-8 (com e sem BOM) lidos certo.
 - Linhas de lixo (título, "Total") ignoradas e listadas no resumo.
 - Pedidos contados de forma distinta. Cancelados fora das somas.
+- Painel geral: códigos nunca são somados, preços e notas usam média, "Outros" não soma médias.
 - Somas de dinheiro sem erro de arredondamento visível (ex.: somar em centavos inteiros).
 - Erros chegam ao usuário em português e dizem o que fazer.
 

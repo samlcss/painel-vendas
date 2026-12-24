@@ -4,7 +4,7 @@ export const FIELDS = [
     key: "date",
     label: "Data",
     required: true,
-    help: "Dia da venda (dd/mm/aaaa).",
+    help: "Dia da venda (dd/mm/aaaa ou aaaa-mm-dd).",
   },
   {
     key: "value",

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { palettes } from "../../src/config.ts";
 import { generateSales, toCsv } from "../../tools/gerar_amostras.ts";
+import { confirmMapping } from "./ajuda.ts";
 
 // Atual (A): 05/12 LOJA 100,00 · 06/12 REVENDA 250,00 · 07/12 LOJA cancelado 1.000,00
 // → faturamento 350,00, 2 pedidos, ticket médio 175,00 (o cancelado fica fora)
@@ -31,7 +32,7 @@ const file = (content: string, name = "vendas.csv") => ({
 async function openPanel(page: Page, content = CURRENT) {
   await page.goto("/");
   await page.locator("#file-input").setInputFiles(file(content));
-  await page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
+  await confirmMapping(page);
   await expect(page.locator("#dashboard canvas")).toHaveCount(3);
 }
 async function compareWith(page: Page, content = PREVIOUS) {
@@ -92,7 +93,7 @@ test("gráfico por dia alinha dia 1 com dia 1, mesmo com datas diferentes", asyn
       has: page.getByRole("heading", { name: "Comparação por dia" }),
     })
     .last();
-  await card.getByText("Ver os dados do gráfico em tabela").click();
+  await card.getByText("Ver tabela").click();
   const table = card.getByRole("table", { name: "Comparação por dia" });
   await expect(table.getByRole("row")).toHaveCount(3); // espera a tabela abrir
   const rows = await table.getByRole("row").allTextContents();
@@ -123,7 +124,7 @@ test("dia 1 é o começo do período, mesmo quando o primeiro dia só tem venda 
       has: page.getByRole("heading", { name: "Comparação por dia" }),
     })
     .last();
-  await card.getByText("Ver os dados do gráfico em tabela").click();
+  await card.getByText("Ver tabela").click();
   const table = card.getByRole("table", { name: "Comparação por dia" });
   await expect(table.getByRole("row")).toHaveCount(3);
   const rows = (await table.getByRole("row").allTextContents()).map((r) =>
@@ -164,7 +165,7 @@ test("gráfico por canal junta os canais dos dois arquivos", async ({
       has: page.getByRole("heading", { name: "Comparação por canal" }),
     })
     .last();
-  await card.getByText("Ver os dados do gráfico em tabela").click();
+  await card.getByText("Ver tabela").click();
   await expect(
     card.getByRole("table", { name: "Comparação por canal" }).getByRole("row"),
   ).toHaveCount(4); // espera a tabela abrir
@@ -295,7 +296,7 @@ test("canal com HTML no arquivo anterior aparece como texto", async ({
       has: page.getByRole("heading", { name: "Comparação por canal" }),
     })
     .last();
-  await card.getByText("Ver os dados do gráfico em tabela").click();
+  await card.getByText("Ver tabela").click();
   const table = card.getByRole("table", { name: "Comparação por canal" });
   await expect(table).toContainText("<b>x</b>");
   await expect(table.locator("b")).toHaveCount(0);
@@ -392,7 +393,7 @@ for (const [palette, dark] of [
     await expect(row(page, "Faturamento")).toBeVisible();
     for (const summaryText of await page
       .locator("#dashboard")
-      .getByText("Ver os dados do gráfico")
+      .getByText("Ver tabela")
       .all())
       await summaryText.click();
     await check("comparação aberta");

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { palettes } from "../../src/config.ts";
+import { confirmMapping } from "./ajuda.ts";
 
 const CSV = [
   "data;pedido;canal;status;valor",
@@ -17,7 +18,7 @@ async function openPanel(page: Page) {
     mimeType: "text/csv",
     buffer: Buffer.from(CSV),
   });
-  await page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
+  await confirmMapping(page);
   await expect(page.locator("#dashboard canvas")).toHaveCount(3);
 }
 
@@ -34,7 +35,7 @@ test("Baixar imagem: gera um PNG grande, com os três gráficos desenhados", asy
   // Assinatura de PNG e tamanho (largura 2400 = 1200 × 2) lidos do cabeçalho.
   expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
   expect(bytes.readUInt32BE(16)).toBe(2400);
-  expect(bytes.readUInt32BE(20)).toBeGreaterThan(2400); // mais alta que larga: tem 3 gráficos
+  expect(bytes.readUInt32BE(20)).toBeGreaterThan(2000); // cabe os 3 gráficos: só o primeiro daria uns 1.300
   expect(bytes.length).toBeGreaterThan(20_000); // não é uma imagem vazia
 });
 
@@ -143,7 +144,7 @@ test("na impressão: só o painel, sem controles, e sempre no modo claro", async
     page.getByRole("button", { name: /^Ampliar o gráfico/ }).first(),
   ).toBeHidden();
   await expect(page.getByRole("group", { name: "Metas" })).toBeHidden();
-  await expect(page.getByText("Ver os dados do gráfico").first()).toBeHidden();
+  await expect(page.getByText("Ver tabela").first()).toBeHidden();
   await expect(page.locator("#dashboard")).toBeVisible();
   // O navegador avisa antes de imprimir: o tema vira claro e depois volta.
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
@@ -161,4 +162,33 @@ test("na impressão: só o painel, sem controles, e sempre no modo claro", async
       document.documentElement.style.getPropertyValue("--app-background"),
     ),
   ).toBe(palettes.padrao.escuro.background);
+});
+
+test("PDF: nenhum gráfico vaza da caixa quando o papel é mais estreito que a tela", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.locator("#file-input").setInputFiles({
+    name: "a.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "data;cidade;loja;tipo;valor\r\n05/12/2026;Recife;A;x;10\r\n06/12/2026;Natal;B;y;5",
+    ),
+  });
+  await expect(page.locator("#dashboard canvas").first()).toBeVisible();
+  // Troca a mídia e a largura no mesmo instante, como a impressão: o ECharts não chega a redesenhar.
+  await page.emulateMedia({ media: "print" });
+  await page.locator("#dashboard").evaluate((root) => {
+    root.style.width = "700px";
+  });
+  const overflow = await page.locator("#dashboard canvas").evaluateAll((list) =>
+    list.map((canvas) => {
+      const box = canvas.closest("[role=img]") as HTMLElement;
+      return (
+        canvas.getBoundingClientRect().right - box.getBoundingClientRect().right
+      );
+    }),
+  );
+  expect(overflow).toHaveLength(4);
+  for (const extra of overflow) expect(extra).toBeLessThanOrEqual(1);
 });

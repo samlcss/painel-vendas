@@ -5,3 +5,5 @@ amostras/
 .env
 playwright-report/
 test-results/
+.serena/
+docs/

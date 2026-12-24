@@ -32,9 +32,28 @@ body {
 body[data-estado="arquivo"] #intro {
   display: none;
 }
+body[data-estado="inicio"] .when-file,
+body[data-estado="arquivo"] .when-start {
+  display: none;
+}
+/* Com o painel aberto, a caixa vira uma faixa: nome do arquivo e o botão "Trocar planilha". */
 body[data-estado="arquivo"] #drop-zone {
-  margin-top: 1rem;
-  padding: 1rem;
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+}
+/* Lendo ou com erro, não há planilha aberta: fica só o botão. */
+.opened:has(#file-name:empty) {
+  display: none;
+}
+body[data-estado="arquivo"] main {
+  padding-top: 1.25rem;
+}
+body[data-estado="arquivo"] :is(main, header > div) {
+  max-width: 80rem;
 }
 
 /* Barra de progresso (metas e leitura do arquivo) na cor do tema, em vez do verde do navegador. */
@@ -79,4 +98,23 @@ progress::-moz-progress-bar {
   #dashboard fieldset {
     break-inside: avoid;
   }
+  /* biome-ignore-start lint/complexity/noImportantStyles: vence o estilo escrito pelo ECharts */
+  /* O papel é mais estreito que a tela: o desenho pronto encolhe junto com a caixa, sem deformar.
+     O !important vence as medidas que o ECharts escreve no próprio elemento. */
+  #dashboard [role="img"],
+  #dashboard [role="img"] > div:first-child {
+    width: 100% !important;
+    height: auto !important;
+  }
+  #dashboard [role="img"] > div:not(:first-child) {
+    display: none !important; /* balão */
+  }
+  #dashboard canvas {
+    position: static !important;
+    width: auto !important;
+    max-width: 100%;
+    height: auto !important;
+    max-height: 18rem;
+  }
+  /* biome-ignore-end lint/complexity/noImportantStyles: fim */
 }

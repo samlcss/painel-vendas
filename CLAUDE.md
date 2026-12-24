@@ -2,20 +2,26 @@
 
 > Este arquivo guia o agente que programa o projeto. Leia tudo antes de começar uma etapa.
 > Escreva em português simples: frases curtas, voz ativa, um assunto por frase.
+> Se existir, leia também o `docs/status.md`: onde paramos e próximos passos. Atualize-o no fim de cada sessão.
+> A pasta `docs/` é só local (está no `.gitignore`), porque o repositório é público. Nunca a envie ao GitHub.
 
 ---
 
 ## 1. O que é o projeto
 
-Um site onde a pessoa **arrasta e solta** o CSV de vendas de **uma loja**.
-O site lê o arquivo, calcula os números e mostra um **painel** com gráficos e cartões
-(faturamento por dia, vendas por canal, meta x realizado etc.).
+Um site onde a pessoa **arrasta e solta** **qualquer planilha** (`.csv` ou `.xlsx`).
+O site descobre o tipo de cada coluna, decide o que mostrar e monta um **painel** com gráficos e cartões.
+**O cliente final não entende de interface: ele solta o arquivo e já entende o painel.** Sem perguntas no caminho e com o mínimo de botões.
+O painel de vendas (canal, metas, comparação) continua como um modo próprio.
+As etapas 10 e 11 da seção 8 descrevem a mudança.
 
 - Tudo roda **no navegador**. Não existe backend, banco nem servidor.
 - O site fica no **GitHub Pages**.
-- **Os dados nunca saem do computador da pessoa.** Nenhum envio pela rede.
+- **As linhas da planilha nunca saem do computador da pessoa.**
+- **Única exceção de rede:** a IA opcional. Vem desligada. Envia só o resumo das colunas, e a pessoa vê o que será enviado antes.
 - Os arquivos **não são guardados**. Fechou a página, os dados somem.
-- Tudo é **grátis**. Não use nenhuma API paga.
+- O site é **grátis** e funciona inteiro sem IA. Quem liga a IA usa a própria chave e paga o próprio uso.
+- **Nunca** coloque uma chave de API no código, nos testes ou no repositório.
 
 ---
 
@@ -26,13 +32,14 @@ O site lê o arquivo, calcula os números e mostra um **painel** com gráficos e
 | Arquitetura | Site estático, 100% no navegador. Sem backend. |
 | Linguagem | **TypeScript** + **Vite**. Sem framework de interface (HTML + TS puro), a menos que o usuário peça. |
 | Leitura do CSV | **Papa Parse** (detecta separador, trata aspas, roda em Web Worker). |
+| Leitura do `.xlsx` | **read-excel-file** (roda no nosso Web Worker). **fflate** confere o tamanho descompactado antes de abrir. |
 | Gráficos | **Apache ECharts** (grátis, linha, barras, rosca, responsivo). |
 | Estilo | **Tailwind CSS**, empacotado pelo Vite (nada de CDN). As cores ficam num só lugar e servem ao Tailwind e ao ECharts. |
 | Lint e formatação | **Biome** (uma ferramenta só, no lugar de ESLint + Prettier). |
 | Node | Versão **LTS** fixada no `.nvmrc`, igual no computador e na Action. |
 | Testes | **Vitest** (lógica) e **Playwright** (fluxo de soltar o arquivo e ver o painel). |
-| Formato aceito | **`.csv`**. Se a pessoa soltar `.xlsx` ou `.xls`, mostre: "Salve a planilha como CSV e tente de novo." |
-| Um arquivo | Um CSV = **uma loja**. Não existe troca de loja dentro do mesmo arquivo. |
+| Formato aceito | **`.csv`** e **`.xlsx`**. O `.xls` antigo é recusado: "Salve como .xlsx ou CSV e tente de novo." |
+| Um arquivo | No modo vendas, um arquivo = **uma loja**. |
 | Metas | **Não vêm no CSV.** A pessoa digita na tela. O navegador guarda (`localStorage`). |
 | Nomes e cores | Ficam num só lugar: `src/config.ts`. Os nomes dos cartões e as cores **ainda serão definidos** com o usuário. Use valores provisórios e neutros. |
 | Volume | Até **~100 mil linhas** e **30 MB** por arquivo. |
@@ -70,7 +77,7 @@ data;pedido;cliente;canal;tipo;segmento;quantidade;valor_total;status
 
 - Separador `;` ou `,` (detectar sozinho).
 - Números no formato brasileiro: `1.249,90`. Também aceite `1249.90`.
-- Datas `dd/mm/aaaa` (também `dd/mm/aaaa hh:mm`).
+- Datas `dd/mm/aaaa` (também `dd/mm/aaaa hh:mm`) e `aaaa-mm-dd` (ISO, comum em exportações de sistemas).
 - Codificação **UTF-8** ou **Windows-1252**. Tente UTF-8 em modo estrito (`TextDecoder('utf-8', { fatal: true })`). Se falhar, use `windows-1252`.
 - BOM no começo do arquivo.
 - Linhas de título antes do cabeçalho e linha de "Total" no fim: ignore.
@@ -87,7 +94,9 @@ data;pedido;cliente;canal;tipo;segmento;quantidade;valor_total;status
 3. O site lê o arquivo num **Web Worker**, para a página não travar. Mostre o progresso.
 4. O site mostra um **resumo da leitura**: linhas lidas, linhas ignoradas e o motivo, período das datas.
 
-### 4.2 Mapear as colunas
+### 4.2 Mapear as colunas (só no painel de vendas)
+O painel geral abre sozinho, sem perguntas. O painel de vendas abre por "Ajustar".
+
 1. Na primeira vez, o site mostra o cabeçalho e pergunta: "Qual coluna é a data? O valor? O canal?..."
 2. O site já sugere a resposta pelos nomes parecidos (`data`, `dt_emissao`, `valor`, `vlr_total`...).
 3. A escolha fica salva no `localStorage`, pela "assinatura" do cabeçalho (lista de colunas).
@@ -110,7 +119,9 @@ data;pedido;cliente;canal;tipo;segmento;quantidade;valor_total;status
 ```
 src/
   leitura/      # validação, codificação, Papa Parse, worker
-  mapeamento/   # sugestão e memória do mapeamento de colunas
+  mapeamento/   # painel de vendas: sugestão e memória do mapeamento de colunas
+  perfil/       # papel de cada coluna: data, soma, média, grupo ou texto
+  plano/        # decide o que mostrar (regras) e valida o plano
   calculos/     # agregações puras (por dia, por canal, meta x realizado)
   painel/       # cartões e gráficos (ECharts)
   config.ts     # nomes dos cartões e cores (provisórios)
@@ -125,9 +136,9 @@ tests/          # Vitest e Playwright
 O arquivo vem de fora. Trate como perigoso, mesmo sendo só texto.
 
 1. **Tamanho**: máximo 30 MB. Confira antes de ler.
-2. **Tipo real**: confira os primeiros bytes. Recuse binários (ZIP, `.xlsx` renomeado, executáveis). Um CSV é texto: recuse se houver bytes nulos.
+2. **Tipo real**: confira os primeiros bytes. Um CSV é texto: recuse binários e bytes nulos. Um `.xlsx` precisa ser ZIP: recuse se passar de 200 MB descompactado, antes de abrir.
 3. **Nunca use `innerHTML`** com conteúdo do CSV. Use `textContent`. Um nome de cliente pode conter `<script>`.
-4. **Nenhum dado sai do navegador.** Nada de analytics, fontes ou scripts de CDN externa. Tudo vem empacotado pelo Vite.
+4. **Nenhum dado sai do navegador**, fora o resumo das colunas na IA opcional (seção 1). Nada de analytics, fontes ou scripts de CDN externa. Tudo vem empacotado pelo Vite.
 5. **Content-Security-Policy** na página: `default-src 'self'`, sem `unsafe-eval`.
 6. **Limites de leitura**: máximo de 200 colunas e 500 mil linhas. Acima disso, recuse com mensagem clara.
 7. **Se o sistema um dia gerar CSV** (exportar): escape células que começam com `=`, `+`, `-` ou `@` (injeção de fórmula).
@@ -162,7 +173,7 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 
 | # | Etapa | Pronto quando |
 |---|---|---|
-| 0 | **Base**: Vite + TS, Vitest, Playwright, lint, `config.ts`, gerador de amostras, deploy no GitHub Pages por GitHub Action. | Os testes e o build rodam na Action. O deploy no Pages fica pronto, mas só liga quando o repositório for público (ver nota abaixo). |
+| 0 | **Base**: Vite + TS, Vitest, Playwright, lint, `config.ts`, gerador de amostras, deploy no GitHub Pages por GitHub Action. | Os testes e o build rodam na Action. O deploy no Pages funciona (ver nota abaixo). |
 | 1 | **Leitura segura**: caixa de soltar, validações, codificação, separador, números e datas BR, linhas de lixo, Web Worker, resumo da leitura. | Todos os arquivos da seção 7 dão o resultado esperado em testes automáticos. |
 | 2 | **Mapeamento de colunas**: tela, sugestão automática, memória no `localStorage`. | `outros_nomes.csv` abre certo depois de mapear, e da segunda vez abre direto. |
 | 3 | **Cálculos**: funções puras de agregação (por dia, por canal, locações, cancelados fora, pedidos distintos). | Testes com números conferidos à mão. |
@@ -172,29 +183,30 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 | 7 | **Visual**: tela inicial, painel reorganizado, modo noturno, seletor de paletas (azul e cinza, pastel), fonte IBM Plex Sans empacotada, botão Ampliar nos gráficos. | Usuário aprova o visual nas 4 combinações de tema, no computador e no celular. |
 | 8 | **Exportar o painel**: imagem (PNG) e PDF (pela impressão do navegador), sem biblioteca nova e sem rede. | Usuário baixa a imagem e salva o PDF e aprova o resultado. |
 | 9 | **Comparar dois arquivos**: segundo CSV (período anterior) dentro do painel, números com variação %, gráfico por dia alinhado pelo dia do período e canais lado a lado; entra na imagem e no PDF. | Usuário compara dois arquivos e aprova o resultado. |
+| 10 | **Qualquer planilha**: leitura de `.xlsx`, perfil das colunas, plano por regras e painel geral que abre sozinho. | Usuário solta planilhas de assuntos diferentes e entende o painel sem mexer em nada. |
+| 11 | **IA opcional** (Claude, da Anthropic): em "Ajustar", com a chave da própria pessoa, só na memória da página. Envia só o resumo das colunas e recebe um plano, que passa pela mesma validação das regras. | Usuário testa com a própria chave. |
 
-> **Nota sobre o Pages:** o repositório começa **privado**. No plano grátis do GitHub, o Pages só funciona em repositório público. Enquanto for privado, o usuário testa localmente (`npm run dev`). Quando o usuário tornar o repositório público, o deploy passa a valer.
+> **Nota sobre o Pages:** o repositório é **público** e o Pages está ligado. Tudo que for enviado ao GitHub fica visível para qualquer pessoa.
 
 ---
 
-## 9. Fluxo de trabalho (Orca + Antigravity + PR)
+## 9. Fluxo de trabalho (Claude Code + PR)
 
 - Uma **branch por etapa**: `etapa-0-base`, `etapa-1-leitura` etc.
 - No Orca, cada agente trabalha na sua própria cópia (worktree), criada **a partir da `main` atualizada**.
 - Papéis:
-  - **Construtor**: Claude Code. Use **Sonnet** para tudo. Troque para **Opus** só se travar (mesma correção tentada 2 ou 3 vezes sem resolver).
-  - **Revisor**: **Antigravity**. Se não estiver disponível, Codex. Segue o `REVISAO.md`.
+  - **Construtor**: Claude Code. Use **Sonnet** no geral. Use **Opus** na etapa 11 (IA) e quando travar (mesma correção tentada 2 ou 3 vezes sem resolver).
+  - **Revisor**: o próprio Claude Code, numa passada separada, depois de terminar o código. Segue o `REVISAO.md`. Não use Antigravity (agy).
 - Faça **uma etapa por vez**. Nunca comece a próxima sem o pedido do usuário.
 - Ordem de cada etapa:
   1. O construtor termina a etapa (testes passando + README atualizado) e faz push da branch. **Ainda não abre o pull request.**
-  2. O construtor usa `/orchestration` para chamar um worker revisor (Antigravity).
-     O worker lê o `REVISAO.md` e o `CLAUDE.md`, revisa o diff `main...etapa-N-...` e responde no formato do `REVISAO.md`.
-     O worker **não altera nenhum arquivo**.
+  2. O construtor relê o diff `main...etapa-N-...` inteiro, com o `REVISAO.md` na mão, e responde no formato dele.
+     Nesta passada ele **não altera nenhum arquivo**. Cada problema precisa de prova: um teste ou um exemplo que falha.
   3. O construtor **analisa cada ponto da revisão** e mostra ao usuário uma tabela: ponto, **concordo / não concordo**, e o motivo em uma frase. Depois **para** e espera.
   4. O usuário confirma o que aceitar. O construtor corrige só isso e roda os testes de novo.
   5. O construtor abre o pull request com `gh`. A descrição traz só: o que a etapa faz e como testar. A análise da revisão (concordo / não concordo) fica só no chat, no passo 3, e não vai para o pull request.
   6. O usuário aprova e faz o merge (pelo GitHub mobile). O construtor **nunca** faz merge.
-- **Uma revisão por etapa**, não por arquivo. Isso economiza o limite do revisor.
+- **Uma revisão por etapa**, não por arquivo.
 
 ---
 
@@ -217,7 +229,4 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 | Prioridade | Funcionalidade | Observação |
 |---|---|---|
 | Alta | **Ajustar ao CSV real** | Quando o usuário tiver o cabeçalho do arquivo real, revisar a seção 3 e as amostras. |
-| Média | Aceitar `.xlsx` | Ler direto no navegador, sem pedir para salvar como CSV. |
-| Média | Exportar o painel | PDF ou imagem para mandar por e-mail. |
-| Baixa | Comparar dois arquivos | Ex.: este mês x mês passado, soltando os dois. |
 | Baixa | Guardar histórico | Exigiria backend e banco. Só se o usuário pedir. |

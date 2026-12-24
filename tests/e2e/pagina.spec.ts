@@ -12,7 +12,7 @@ test("a página abre com título, cores do config.ts e CSP", async ({ page }) =>
   await page.goto("/");
 
   await expect(
-    page.getByRole("heading", { name: "Painel de vendas" }),
+    page.getByRole("heading", { name: "Painel da planilha" }),
   ).toBeVisible();
   await expect(page.locator("body")).toHaveCSS(
     "background-color",

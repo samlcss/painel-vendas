@@ -1,6 +1,8 @@
 import type { Progress, ReadResult } from "./ler.ts";
 import { ReadError } from "./validar.ts";
-import type { WorkerMessage } from "./worker.ts";
+import type { WorkerMessage, WorkerRequest } from "./worker.ts";
+
+export const ACCEPT = ".csv,.xlsx";
 
 const GENERIC_ERROR =
   "Não consegui ler o arquivo. Tente de novo ou use outro arquivo.";
@@ -9,6 +11,7 @@ const GENERIC_ERROR =
 export function readFile(
   file: File,
   onProgress: Progress,
+  sheet?: string,
 ): Promise<ReadResult> {
   return new Promise((resolve, reject) => {
     // O Vite empacota o worker como arquivo do próprio site (permitido pela CSP).
@@ -29,6 +32,6 @@ export function readFile(
       worker.terminate();
       reject(new ReadError(GENERIC_ERROR));
     };
-    worker.postMessage(file);
+    worker.postMessage({ file, sheet } satisfies WorkerRequest);
   });
 }

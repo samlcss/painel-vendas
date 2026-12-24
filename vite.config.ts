@@ -29,6 +29,8 @@ export default defineConfig({
   optimizeDeps: {
     include: [
       "papaparse",
+      "fflate",
+      "read-excel-file/web-worker",
       "echarts/core",
       "echarts/charts",
       "echarts/components",

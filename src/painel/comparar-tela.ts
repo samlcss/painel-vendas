@@ -7,7 +7,7 @@ import {
 } from "../calculos/comparar.ts";
 import { prepareSales, type SaleLine } from "../calculos/vendas.ts";
 import { el } from "../dom.ts";
-import { readFile } from "../leitura/cliente.ts";
+import { ACCEPT, readFile } from "../leitura/cliente.ts";
 import type { ReadResult } from "../leitura/ler.ts";
 import { dateRange, isoDay } from "../leitura/periodo.ts";
 import { ReadError } from "../leitura/validar.ts";
@@ -79,12 +79,13 @@ export function createCompare(opts: {
   // --- Escolher o segundo arquivo ---
   const chooser = el(
     "div",
-    "no-print rounded-2xl border border-dashed border-border bg-surface p-5",
+    "no-print rounded-2xl border border-dashed border-border bg-surface p-5 in-data-dragging:border-primary in-data-dragging:bg-tint",
   );
+  chooser.dataset.ownDrop = ""; // caixa.ts: arquivo solto aqui não troca a planilha aberta
   const input = el("input", "sr-only");
   input.type = "file";
   input.id = "compare-input";
-  input.accept = ".csv,text/csv";
+  input.accept = ACCEPT;
   const pick = el(
     "label",
     "mt-3 inline-block cursor-pointer rounded-xl border border-primary px-3 py-1.5 text-primary focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary",
@@ -106,7 +107,7 @@ export function createCompare(opts: {
     el(
       "p",
       "text-sm text-muted",
-      "Escolha o CSV do período anterior (por exemplo, o mês passado). Ele é lido aqui no navegador, como o primeiro, e usa os mesmos status de cancelado.",
+      "Escolha a planilha do período anterior (por exemplo, o mês passado). Ele é lido aqui no navegador, como o primeiro, e usa os mesmos status de cancelado.",
     ),
     pick,
     status,

@@ -2,8 +2,9 @@
 // usuário (etapa 4); a paleta pastel e o modo noturno vieram na etapa 7.
 
 export const labels = {
-  title: "Painel de vendas",
-  subtitle: "Solte o CSV de vendas da loja e veja o painel.",
+  title: "Painel da planilha",
+  salesTitle: "Painel de vendas",
+  subtitle: "Solte sua planilha e veja o painel.",
   cards: {
     revenue: "Faturamento",
     orders: "Pedidos",
