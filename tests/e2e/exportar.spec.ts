@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { palettes } from "../../src/config.ts";
+import { confirmMapping } from "./ajuda.ts";
 
 const CSV = [
   "data;pedido;canal;status;valor",
@@ -17,7 +18,7 @@ async function openPanel(page: Page) {
     mimeType: "text/csv",
     buffer: Buffer.from(CSV),
   });
-  await page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
+  await confirmMapping(page);
   await expect(page.locator("#dashboard canvas")).toHaveCount(3);
 }
 

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { palettes } from "../../src/config.ts";
 import { generateSales, toCsv } from "../../tools/gerar_amostras.ts";
+import { confirmMapping } from "./ajuda.ts";
 
 // Atual (A): 05/12 LOJA 100,00 · 06/12 REVENDA 250,00 · 07/12 LOJA cancelado 1.000,00
 // → faturamento 350,00, 2 pedidos, ticket médio 175,00 (o cancelado fica fora)
@@ -31,7 +32,7 @@ const file = (content: string, name = "vendas.csv") => ({
 async function openPanel(page: Page, content = CURRENT) {
   await page.goto("/");
   await page.locator("#file-input").setInputFiles(file(content));
-  await page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
+  await confirmMapping(page);
   await expect(page.locator("#dashboard canvas")).toHaveCount(3);
 }
 async function compareWith(page: Page, content = PREVIOUS) {

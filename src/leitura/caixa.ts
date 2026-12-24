@@ -1,13 +1,17 @@
 import { byId } from "../dom.ts";
-import { hideDashboard } from "../painel/tela.ts";
-import { readFile } from "./cliente.ts";
+import { hideDashboard } from "../painel/pecas.ts";
+import { ACCEPT, readFile } from "./cliente.ts";
 import type { ReadResult } from "./ler.ts";
 import { ReadError } from "./validar.ts";
 
 // Liga a caixa de soltar (HTML em index.html) à leitura.
-export function mountDropZone(onResult: (result: ReadResult) => void): void {
+// Devolve openSheet: lê de novo o mesmo arquivo, em outra aba.
+export function mountDropZone(onResult: (result: ReadResult) => void): {
+  openSheet: (sheet: string) => void;
+} {
   const zone = byId("drop-zone");
   const input = byId<HTMLInputElement>("file-input");
+  input.accept = ACCEPT;
   const status = byId("status");
   const statusLabel = byId("status-label");
   const progress = byId<HTMLProgressElement>("progress");
@@ -17,8 +21,9 @@ export function mountDropZone(onResult: (result: ReadResult) => void): void {
 
   // Número da leitura mais recente: resultado, erro e progresso de uma leitura antiga são descartados.
   let current = 0;
+  let lastFile: File | null = null; // só a referência; some ao fechar a página
 
-  async function handle(files: ArrayLike<File>): Promise<void> {
+  async function handle(files: ArrayLike<File>, sheet?: string): Promise<void> {
     const id = ++current;
     const isLatest = () => id === current;
     error.hidden = true;
@@ -27,19 +32,26 @@ export function mountDropZone(onResult: (result: ReadResult) => void): void {
     mapping.hidden = true;
     if (files.length !== 1) {
       status.hidden = true;
-      error.textContent = "Solte um arquivo por vez: cada CSV é uma loja.";
+      error.textContent = "Solte um arquivo por vez.";
       error.hidden = false;
       return;
     }
     progress.value = 0;
     status.hidden = false;
     try {
-      const result = await readFile(files[0], (percent, label) => {
-        if (!isLatest()) return;
-        progress.value = percent;
-        statusLabel.textContent = label;
-      });
-      if (isLatest()) onResult(result);
+      const result = await readFile(
+        files[0],
+        (percent, label) => {
+          if (!isLatest()) return;
+          progress.value = percent;
+          statusLabel.textContent = label;
+        },
+        sheet,
+      );
+      if (isLatest()) {
+        lastFile = files[0];
+        onResult(result);
+      }
     } catch (e) {
       if (isLatest()) {
         error.textContent =
@@ -69,4 +81,9 @@ export function mountDropZone(onResult: (result: ReadResult) => void): void {
   for (const type of ["dragover", "drop"]) {
     window.addEventListener(type, (event) => event.preventDefault());
   }
+  return {
+    openSheet: (sheet) => {
+      if (lastFile) void handle([lastFile], sheet);
+    },
+  };
 }

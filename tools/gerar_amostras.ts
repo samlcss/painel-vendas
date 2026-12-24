@@ -4,6 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakerPT_BR as faker } from "@faker-js/faker";
+import { sampleSheets, toXlsx } from "./planilhas.ts";
 
 export const HEADER = [
   "data",
@@ -189,6 +190,13 @@ export function generateAll(): Record<string, string | Uint8Array> {
     "vazio.csv": `${HEADER.join(";")}\r\n`,
     "falso.csv": fakeZip(),
     "grande_demais.csv": tooLarge(smallCsv),
+    // Planilhas de outros assuntos: varejo.xlsx, estoque.xlsx, notas.xlsx e despesas.xlsx.
+    ...Object.fromEntries(
+      Object.entries(sampleSheets()).map(([name, rows]) => [
+        `${name}.xlsx`,
+        toXlsx({ Dados: rows }),
+      ]),
+    ),
   };
 }
 

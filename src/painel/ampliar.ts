@@ -8,6 +8,7 @@ export interface Expansion {
   categories: string[];
   values: number[];
   goal: number | null;
+  format?: (n: number) => string; // o padrão é em reais
   caption: string;
   headers: string[];
   rows: string[][];
@@ -57,7 +58,7 @@ export function openExpanded(data: Expansion): void {
   dialog.addEventListener("close", closeAll);
   dialog.showModal(); // antes de criar o gráfico: ele mede o tamanho da caixa
   chart = FACTORY[data.kind](area);
-  chart.setData(data.categories, data.values, data.goal);
+  chart.setData(data.categories, data.values, data.goal, data.format);
   table.update(data.rows);
   close.focus();
 }

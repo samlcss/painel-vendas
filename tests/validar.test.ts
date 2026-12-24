@@ -9,9 +9,10 @@ import {
 } from "../src/leitura/validar.ts";
 
 describe("validateFile (antes de ler o arquivo)", () => {
-  it("aceita .csv em qualquer caixa de letras", () => {
+  it("aceita .csv e .xlsx em qualquer caixa de letras", () => {
     expect(() => validateFile("vendas.csv", 1000)).not.toThrow();
     expect(() => validateFile("VENDAS.CSV", 1000)).not.toThrow();
+    expect(() => validateFile("Vendas.XLSX", 1000)).not.toThrow();
   });
 
   it("aceita exatamente 30 MB e recusa 1 byte a mais", () => {
@@ -25,11 +26,11 @@ describe("validateFile (antes de ler o arquivo)", () => {
     expect(() => validateFile("a.csv", 0)).toThrow(/vazio/);
   });
 
-  it.each(["a.xlsx", "a.xls", "A.XLSX", "a.xlsm"])(
-    "%s pede para salvar como CSV",
+  it.each(["a.xls", "A.XLS", "a.xlsm", "a.xlsb"])(
+    "%s pede para salvar como .xlsx ou CSV",
     (name) => {
       expect(() => validateFile(name, 1000)).toThrow(
-        "Salve a planilha como CSV e tente de novo.",
+        "Salve como .xlsx ou CSV e tente de novo.",
       );
     },
   );

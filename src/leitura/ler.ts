@@ -21,8 +21,10 @@ export interface IgnoredRow {
 
 export interface ReadResult {
   fileName: string;
-  encoding: Encoding;
-  delimiter: string;
+  encoding?: Encoding; // só CSV
+  delimiter?: string; // só CSV
+  sheet?: string; // só .xlsx: a aba aberta
+  sheets?: string[]; // só .xlsx: as abas com dados
   header: string[];
   rows: string[][];
   ignoredCount: number;
@@ -35,12 +37,18 @@ export type Progress = (percent: number, label: string) => void;
 const isBlank = (row: string[]) => row.every((cell) => cell.trim() === "");
 
 // Linha de total: começa com "Total" e quase todo o resto está vazio.
-// shortcut: com só 2 colunas (Total;valor) não dá para distinguir; a etapa 3 pode descartar linhas sem data válida.
 // Um cliente chamado "Total Ltda" tem as outras células preenchidas, então não cai aqui.
 const isTotalRow = (row: string[]) =>
   /^\s*total\b/i.test(row[0]) &&
   row.slice(1).filter((cell) => cell.trim() === "").length >=
     (row.length - 1) / 2;
+
+// Última linha chamada só "Total": é total mesmo com as outras células cheias (ex.: Total;100;200).
+// Sem isto, a soma da planilha sairia em dobro.
+const isFinalTotal = (row: string[]) =>
+  /^\s*(total( geral)?|totais)\s*:?\s*$/i.test(
+    row.find((cell) => cell.trim() !== "") ?? "",
+  );
 
 // Número de colunas que mais se repete: é o das linhas de dados (e do cabeçalho).
 // Empate: vence o mais largo, porque linhas de título são estreitas.
@@ -94,6 +102,11 @@ export function readCsv(
   if (raw.length >= PARSE_LIMIT) throw tooManyRows();
 
   onProgress(80, "Montando o resumo…");
+  return { ...buildTable(fileName, raw), encoding, delimiter };
+}
+
+// Das linhas cruas (CSV ou .xlsx) para cabeçalho + dados, tirando o lixo.
+export function buildTable(fileName: string, raw: string[][]): ReadResult {
   const width = modalWidth(raw);
   if (width === 0) {
     throw new ReadError(
@@ -102,7 +115,7 @@ export function readCsv(
   }
   if (width < 2) {
     throw new ReadError(
-      "Não consegui separar as colunas. Confira se o arquivo usa ponto e vírgula, vírgula ou tabulação.",
+      "Não consegui separar as colunas. O arquivo precisa ter pelo menos duas. Se for um CSV, confira se ele usa ponto e vírgula, vírgula ou tabulação.",
     );
   }
   if (width > MAX_COLUMNS) {
@@ -140,25 +153,25 @@ export function readCsv(
     if (!isBlank(raw[i])) ignore(i, REASON.title);
   }
   const rows: string[][] = [];
+  const last = raw.findLastIndex((row) => !isBlank(row));
   for (let i = headerIndex + 1; i < raw.length; i++) {
     const row = raw[i];
     if (isBlank(row)) continue;
     if (row.length !== width) ignore(i, REASON.columns);
-    else if (isTotalRow(row)) ignore(i, REASON.total);
+    else if (isTotalRow(row) || (i === last && isFinalTotal(row)))
+      ignore(i, REASON.total);
     else rows.push(row);
   }
 
   if (rows.length === 0) {
     throw new ReadError(
-      "Arquivo sem dados: só encontrei o cabeçalho. Exporte o relatório de novo e confira se ele tem vendas.",
+      "Arquivo sem dados: só encontrei o cabeçalho. Exporte o relatório de novo e confira se ele tem linhas preenchidas.",
     );
   }
   if (rows.length > MAX_ROWS) throw tooManyRows();
 
   return {
     fileName,
-    encoding,
-    delimiter,
     header: raw[headerIndex].map((cell) => cell.trim()),
     rows,
     ignoredCount,

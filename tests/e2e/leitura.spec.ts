@@ -6,6 +6,7 @@ import {
   OTHER_HEADER,
   toCsv,
 } from "../../tools/gerar_amostras.ts";
+import { confirmMapping, openSales } from "./ajuda.ts";
 
 const csv = (content: string | Uint8Array, name = "vendas.csv") => ({
   name,
@@ -14,8 +15,6 @@ const csv = (content: string | Uint8Array, name = "vendas.csv") => ({
 });
 const fact = (page: Page, label: string) =>
   page.locator(`#summary dt:text-is("${label}") + dd`);
-const confirmMapping = (page: Page) =>
-  page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
 const drop = (page: Page, content: string | Uint8Array, name?: string) =>
   page.locator("#file-input").setInputFiles(csv(content, name));
 
@@ -44,10 +43,11 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
-test("escolhendo o arquivo: pergunta as colunas e depois mostra o resumo", async ({
+test("painel de vendas: pergunta as colunas e depois mostra o resumo", async ({
   page,
 }) => {
   await drop(page, standard());
+  await openSales(page);
   await expect(
     page.getByRole("heading", { name: "Quais colunas são quais?" }),
   ).toBeFocused();
@@ -109,6 +109,7 @@ test("texto do CSV nunca vira HTML", async ({ page }) => {
     page,
     "<script>window.__xss = 1</script>\r\nRelatório <b>negrito</b>\r\n<i>data</i>;valor;canal\r\n05/12/2026;10,00;<u>LOJA</u>\r\n",
   );
+  await openSales(page);
   await expect(page.locator("#map-date")).toBeVisible();
   await expect(page.locator("#map-date option:checked")).toHaveText(
     "<i>data</i>",
@@ -133,10 +134,12 @@ test("texto do CSV nunca vira HTML", async ({ page }) => {
   ).toBeUndefined();
 });
 
-test("planilha .xlsx: pede para salvar como CSV", async ({ page }) => {
-  await drop(page, "x", "vendas.xlsx");
+test("planilha .xls antiga: pede para salvar como .xlsx ou CSV", async ({
+  page,
+}) => {
+  await drop(page, "x", "vendas.xls");
   await expect(page.getByRole("alert")).toHaveText(
-    /Salve a planilha como CSV e tente de novo\./,
+    /Salve como \.xlsx ou CSV e tente de novo\./,
   );
   await expect(page.locator("#summary")).toBeHidden();
 });
@@ -201,7 +204,7 @@ test("trocar para um arquivo com erro no meio da leitura: o resultado antigo nã
   await drop(page, standard(100_000, 3));
   await drop(page, "x", "vendas.xlsx");
   await expect(page.getByRole("alert")).toContainText(
-    "Salve a planilha como CSV",
+    "não é um .xlsx de verdade",
   );
 
   await page.waitForTimeout(OLD_READ_DONE_MS);
@@ -228,6 +231,7 @@ test.describe("mapeamento de colunas", () => {
     page,
   }) => {
     await drop(page, otherNames());
+    await openSales(page);
     const chosen = (field: string) =>
       page.locator(`#map-${field} option:checked`);
     await expect(chosen("date")).toHaveText("dt_emissao");
@@ -258,6 +262,7 @@ test.describe("mapeamento de colunas", () => {
 
     await page.reload(); // fecha e abre a página: só o localStorage lembra
     await drop(page, otherNames(120));
+    await openSales(page);
     await expect(fact(page, "Linhas lidas")).toHaveText("120");
     await expect(fact(page, "Data")).toHaveText("dt_emissao");
     await expect(page.locator("#mapping")).toBeHidden();
@@ -271,6 +276,7 @@ test.describe("mapeamento de colunas", () => {
     await expect(fact(page, "Linhas lidas")).toHaveText("300");
 
     await drop(page, standard(50, 2));
+    await openSales(page);
     await expect(page.locator("#map-date")).toBeVisible();
     await expect(page.locator("#summary")).toBeHidden();
   });
@@ -293,12 +299,14 @@ test.describe("mapeamento de colunas", () => {
 
     await page.reload();
     await drop(page, standard(200, 2));
+    await openSales(page);
     await expect(fact(page, "Status")).toHaveText("não tem");
   });
 
   test("não deixa confirmar sem as colunas obrigatórias", async ({ page }) => {
-    await drop(page, "aaa;bbb;ccc\r\nx;y;z\r\nx;y;z\r\n");
-    await expect(page.locator("#map-date")).toHaveValue("");
+    await drop(page, standard(50, 2));
+    await openSales(page);
+    await page.locator("#map-date").selectOption("");
     await confirmMapping(page);
     await expect(page.getByRole("alert")).toHaveText(
       "Escolha a coluna de Data.",
@@ -308,6 +316,7 @@ test.describe("mapeamento de colunas", () => {
 
   test("não deixa usar a mesma coluna em dois campos", async ({ page }) => {
     await drop(page, standard(50, 2));
+    await openSales(page);
     await page.locator("#map-value").selectOption({ label: "data" });
     await confirmMapping(page);
     await expect(page.getByRole("alert")).toContainText(
@@ -319,6 +328,7 @@ test.describe("mapeamento de colunas", () => {
     page,
   }) => {
     await drop(page, standard(50, 2));
+    await openSales(page);
     await page.locator("#map-date").selectOption({ label: "cliente" });
     await confirmMapping(page);
     await expect(page.getByRole("alert")).toContainText(
@@ -334,6 +344,7 @@ test.describe("mapeamento de colunas", () => {
 
   test("dá para escolher tudo só pelo teclado", async ({ page }) => {
     await drop(page, standard(30, 2));
+    await openSales(page);
     await page.locator("#map-status").focus();
     await page.keyboard.press("Home"); // "(não tem)"
     await page.keyboard.press("Tab");

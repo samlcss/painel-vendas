@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { generateSales, toCsv } from "../../tools/gerar_amostras.ts";
+import { confirmMapping, openSales } from "./ajuda.ts";
 
 const csv = (content: string) => ({
   name: "vendas.csv",
@@ -8,8 +9,6 @@ const csv = (content: string) => ({
 });
 const drop = (page: Page, content: string) =>
   page.locator("#file-input").setInputFiles(csv(content));
-const confirmMapping = (page: Page) =>
-  page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
 const card = (page: Page, title: string) =>
   page.locator(`#dashboard p:text-is("${title}") + p`);
 
@@ -93,7 +92,8 @@ test("a escolha dos status fica lembrada para o mesmo formato", async ({
   await page.getByLabel("cancelado", { exact: true }).uncheck();
 
   await page.reload();
-  await drop(page, SMALL); // mapeamento lembrado: abre direto no painel
+  await drop(page, SMALL);
+  await openSales(page); // mapeamento lembrado: não pergunta de novo
   await expect(card(page, "Faturamento")).toHaveText(/^R\$\s1\.400,00$/);
   await expect(page.getByLabel("cancelado", { exact: true })).not.toBeChecked();
 });
@@ -209,7 +209,9 @@ test("grande.csv: o painel aparece em menos de 3 s", async ({ page }) => {
   const started = Date.now();
   await confirmMapping(page);
   await expect(card(page, "Pedidos")).not.toHaveText("", { timeout: 15_000 });
-  expect(Date.now() - started).toBeLessThan(3000);
+  const ms = Date.now() - started;
+  console.log(`painel de vendas, 100 mil linhas em ${ms} ms`);
+  expect(ms).toBeLessThan(3000);
 });
 
 test.describe("tabelas de dados (alternativa em texto dos gráficos)", () => {
@@ -265,6 +267,7 @@ test("no celular não aparece barra de rolagem horizontal", async ({ page }) => 
         document.documentElement.clientWidth,
     );
   await drop(page, SMALL);
+  await openSales(page);
   await expect(
     page.getByRole("heading", { name: "Quais colunas são quais?" }),
   ).toBeVisible();

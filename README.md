@@ -1,9 +1,9 @@
-# Painel de vendas por CSV
+# Painel para qualquer planilha
 
-Solte o CSV de vendas de uma loja e veja um painel com gráficos.
+Solte uma planilha (`.xlsx` ou `.csv`) de qualquer assunto e veja um painel com números, destaques e gráficos.
 Tudo roda no navegador: **os dados nunca saem do seu computador**.
 
-> Etapas **0 a 9** concluídas (ver `CLAUDE.md`, seção 8). Última: **9 — Comparar dois arquivos**.
+> Etapas **0 a 9** concluídas (ver `CLAUDE.md`, seção 8). Em revisão: **10 — Qualquer planilha**. Falta a IA opcional.
 
 ## Como rodar
 
@@ -26,16 +26,36 @@ npm run dev        # abre o site em http://localhost:5173
 | `npm run typecheck` | Confere os tipos do TypeScript. |
 | `npm test` | Testes de lógica (Vitest). |
 | `npm run test:e2e` | Testes no navegador (Playwright). Na primeira vez: `npx playwright install chromium`. |
-| `npm run amostras` | Gera os CSVs sintéticos em `amostras/` (fora do git). |
+| `npm run amostras` | Gera as planilhas sintéticas (CSV e `.xlsx`) em `amostras/` (fora do git). |
 
 ## O que o site faz hoje
 
-Solte um CSV na caixa (ou clique para escolher). O site lê o arquivo num Web Worker, sem travar a página, e mostra o **resumo da leitura**: linhas lidas, linhas ignoradas (com o motivo), período das datas, colunas, separador e codificação.
+Solte uma planilha na caixa (ou clique para escolher). O painel abre sozinho, **sem nenhuma pergunta**. A leitura roda num Web Worker, sem travar a página.
+
+### Painel geral (etapa 10)
+
+```
+arquivo → leitura → perfil das colunas → plano → cálculos → tela
+```
+
+| Parte | Onde | O que faz |
+|---|---|---|
+| Leitura | `src/leitura/` | CSV e `.xlsx` viram a mesma tabela de texto. Com várias abas, abre a que tem mais dados. |
+| Perfil | `src/perfil/` | Descobre o papel de cada coluna, pelo nome e pelo conteúdo: data, somar, tirar média, grupo ou só texto. Um código (`id_venda`, CEP) nunca é somado. |
+| Plano | `src/plano/` | `regras.ts` decide os cartões e gráficos. `plano.ts` define o formato e descarta o que não dá para desenhar. |
+| Cálculos | `src/calculos/generico.ts` | Soma, média e contagem por grupo, dia ou mês. Célula vazia não entra na média. "Outros" nunca soma médias. |
+| Tela | `src/painel/generico.ts` | Desenha qualquer plano, com destaques em frases, filtro de período, planilha completa, PNG e PDF. |
+
+- **Ajustar** (recolhido, no fim da página): trocar de aba, corrigir o papel de uma coluna, abrir o **painel de vendas** (se a planilha tiver data, valor e canal) e ver os detalhes da leitura.
+- **Separador decimal:** `1.249` pode ser mil ou 1,249. O site olha os outros valores da coluna, e depois os do arquivo, para decidir. Sem nenhuma pista, vale o formato brasileiro (mil).
+
+### Leitura
 
 | Cuidado | Como é tratado |
 |---|---|
 | Tamanho | Máximo de 30 MB, conferido **antes** de ler o arquivo. |
-| Tipo real | Os primeiros bytes são conferidos: ZIP, `.xlsx` renomeado, PDF, executável e arquivo com bytes nulos (ex.: UTF-16) são recusados. `.xlsx`/`.xls` pedem para salvar como CSV. |
+| Tipo real | Os primeiros bytes são conferidos: um `.csv` precisa ser texto e um `.xlsx` precisa ser um ZIP. `.xls`, `.xlsm` e planilha com senha são recusados, com a orientação do que fazer. |
+| Bomba ZIP | Um `.xlsx` que passa de 200 MB depois de aberto é recusado antes de descompactar. |
 | Limites | Até 200 colunas e 500 mil linhas. |
 | Codificação | UTF-8 em modo estrito; se falhar, Windows-1252. O BOM é removido. |
 | Separador | `;`, `,`, tabulação ou `|`, detectado pelo conteúdo. Linhas de título não atrapalham. |
@@ -47,7 +67,7 @@ O código fica em `src/leitura/`. As leituras de números e datas (`valores.ts`)
 
 ### Mapeamento de colunas
 
-Depois da leitura, o site pergunta **quais colunas são quais**: Data, Valor e Canal (obrigatórios); Pedido, Tipo, Segmento e Status (opcionais). Ele já sugere a resposta pelo nome das colunas (`data`, `dt_emissao`, `valor_total`, `vlr_total`, `canal_venda`...), sem diferença de maiúsculas ou acentos. Cada campo mostra um exemplo do conteúdo da coluna escolhida.
+Ao abrir o painel de vendas, o site pergunta **quais colunas são quais**: Data, Valor e Canal (obrigatórios); Pedido, Tipo, Segmento e Status (opcionais). Ele já sugere a resposta pelo nome das colunas (`data`, `dt_emissao`, `valor_total`, `vlr_total`, `canal_venda`...), sem diferença de maiúsculas ou acentos. Cada campo mostra um exemplo do conteúdo da coluna escolhida.
 
 - **Confere a escolha:** não deixa confirmar sem as colunas obrigatórias, com a mesma coluna em dois campos, ou com uma coluna de data/valor que quase não tem datas/números (evita um painel com números errados).
 - **Lembra a escolha:** fica no `localStorage` do navegador, pela "assinatura" do cabeçalho (a lista de colunas). Da segunda vez, o mesmo formato abre direto no resumo. Um formato diferente pergunta de novo.
@@ -73,9 +93,9 @@ Funções puras em `src/calculos/vendas.ts` (sem tela). Os testes usam números 
 - Sem coluna de Pedido, cada linha é um pedido. Sem Status, nada é cancelado. Sem Tipo, nada é locação.
 - Dias sem venda não aparecem em `byDay`; `Loja` e `LOJA` são canais diferentes.
 
-### Painel
+### Painel de vendas
 
-Depois do mapeamento, o site mostra o painel (`src/painel/`):
+Depois do mapeamento, o site mostra o painel de vendas (`src/painel/`):
 
 - **Cartões:** Faturamento, Pedidos (distintos) e Ticket médio.
 - **Gráficos (Apache ECharts):** faturamento por dia (linha) e por canal (barras). Passe o mouse para ver o valor.
@@ -121,7 +141,7 @@ Abaixo dos cartões, a caixa **Metas** tem campos para digitar a **meta diária*
 
 ### Comparar dois arquivos (etapa 9)
 
-Com o painel aberto, o bloco **"Comparar com outro arquivo"** aceita o CSV do período anterior (por exemplo, o mês passado). O arquivo é lido no navegador, como o primeiro, com as mesmas validações de segurança. O primeiro é o **atual** e o segundo é o **anterior**.
+Com o painel aberto, o bloco **"Comparar com outro arquivo"** aceita a planilha do período anterior (por exemplo, o mês passado). O arquivo é lido no navegador, como o primeiro, com as mesmas validações de segurança. O primeiro é o **atual** e o segundo é o **anterior**.
 
 - **Números lado a lado:** faturamento, pedidos e ticket médio dos dois, com a variação em % e em reais (queda em vermelho; o sinal + ou - vale mesmo sem enxergar a cor).
 - **Gráfico por dia:** duas linhas, alinhadas pelo **dia do período** (dia 1 com dia 1, dia 2 com dia 2...), não pela data. O dia 1 é o começo real do período (a primeira data do arquivo, ou o "De" do filtro no arquivo atual), mesmo que as primeiras vendas tenham sido canceladas. Dia sem venda conta como zero.
@@ -134,14 +154,14 @@ Com o painel aberto, o bloco **"Comparar com outro arquivo"** aceita o CSV do pe
 
 ## Tecnologias
 
-TypeScript + Vite, Tailwind CSS, Papa Parse, Apache ECharts, Biome, Vitest, Playwright (com axe para acessibilidade).
+TypeScript + Vite, Tailwind CSS, Papa Parse, read-excel-file e fflate (`.xlsx`), Apache ECharts, Biome, Vitest, Playwright (com axe para acessibilidade).
 Nomes e cores ficam só em `src/config.ts` (valores provisórios).
 
 ## Segurança
 
 - A página tem CSP `default-src 'self'` e `connect-src 'none'`: não consegue enviar dados pela rede.
 - Nenhum script, fonte ou CSS de fora. Tudo é empacotado pelo Vite.
-- Nunca commite CSV real. A pasta `amostras/` está no `.gitignore`.
+- Nunca commite planilha real. A pasta `amostras/` está no `.gitignore`.
 
 ## Publicação (GitHub Pages)
 

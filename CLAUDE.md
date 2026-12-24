@@ -31,6 +31,7 @@ O plano da mudança está em `docs/plano-generico.md`.
 | Arquitetura | Site estático, 100% no navegador. Sem backend. |
 | Linguagem | **TypeScript** + **Vite**. Sem framework de interface (HTML + TS puro), a menos que o usuário peça. |
 | Leitura do CSV | **Papa Parse** (detecta separador, trata aspas, roda em Web Worker). |
+| Leitura do `.xlsx` | **read-excel-file** (roda no nosso Web Worker). **fflate** confere o tamanho descompactado antes de abrir. |
 | Gráficos | **Apache ECharts** (grátis, linha, barras, rosca, responsivo). |
 | Estilo | **Tailwind CSS**, empacotado pelo Vite (nada de CDN). As cores ficam num só lugar e servem ao Tailwind e ao ECharts. |
 | Lint e formatação | **Biome** (uma ferramenta só, no lugar de ESLint + Prettier). |
@@ -92,7 +93,9 @@ data;pedido;cliente;canal;tipo;segmento;quantidade;valor_total;status
 3. O site lê o arquivo num **Web Worker**, para a página não travar. Mostre o progresso.
 4. O site mostra um **resumo da leitura**: linhas lidas, linhas ignoradas e o motivo, período das datas.
 
-### 4.2 Mapear as colunas
+### 4.2 Mapear as colunas (só no painel de vendas)
+O painel geral abre sozinho, sem perguntas. O painel de vendas abre por "Ajustar".
+
 1. Na primeira vez, o site mostra o cabeçalho e pergunta: "Qual coluna é a data? O valor? O canal?..."
 2. O site já sugere a resposta pelos nomes parecidos (`data`, `dt_emissao`, `valor`, `vlr_total`...).
 3. A escolha fica salva no `localStorage`, pela "assinatura" do cabeçalho (lista de colunas).
@@ -115,7 +118,9 @@ data;pedido;cliente;canal;tipo;segmento;quantidade;valor_total;status
 ```
 src/
   leitura/      # validação, codificação, Papa Parse, worker
-  mapeamento/   # sugestão e memória do mapeamento de colunas
+  mapeamento/   # painel de vendas: sugestão e memória do mapeamento de colunas
+  perfil/       # papel de cada coluna: data, soma, média, grupo ou texto
+  plano/        # decide o que mostrar (regras) e valida o plano
   calculos/     # agregações puras (por dia, por canal, meta x realizado)
   painel/       # cartões e gráficos (ECharts)
   config.ts     # nomes dos cartões e cores (provisórios)
@@ -130,7 +135,7 @@ tests/          # Vitest e Playwright
 O arquivo vem de fora. Trate como perigoso, mesmo sendo só texto.
 
 1. **Tamanho**: máximo 30 MB. Confira antes de ler.
-2. **Tipo real**: confira os primeiros bytes. Recuse binários (ZIP, `.xlsx` renomeado, executáveis). Um CSV é texto: recuse se houver bytes nulos.
+2. **Tipo real**: confira os primeiros bytes. Um CSV é texto: recuse binários e bytes nulos. Um `.xlsx` precisa ser ZIP: recuse se passar de 200 MB descompactado, antes de abrir.
 3. **Nunca use `innerHTML`** com conteúdo do CSV. Use `textContent`. Um nome de cliente pode conter `<script>`.
 4. **Nenhum dado sai do navegador**, fora o resumo das colunas na IA opcional (seção 1). Nada de analytics, fontes ou scripts de CDN externa. Tudo vem empacotado pelo Vite.
 5. **Content-Security-Policy** na página: `default-src 'self'`, sem `unsafe-eval`.
@@ -177,6 +182,8 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 | 7 | **Visual**: tela inicial, painel reorganizado, modo noturno, seletor de paletas (azul e cinza, pastel), fonte IBM Plex Sans empacotada, botão Ampliar nos gráficos. | Usuário aprova o visual nas 4 combinações de tema, no computador e no celular. |
 | 8 | **Exportar o painel**: imagem (PNG) e PDF (pela impressão do navegador), sem biblioteca nova e sem rede. | Usuário baixa a imagem e salva o PDF e aprova o resultado. |
 | 9 | **Comparar dois arquivos**: segundo CSV (período anterior) dentro do painel, números com variação %, gráfico por dia alinhado pelo dia do período e canais lado a lado; entra na imagem e no PDF. | Usuário compara dois arquivos e aprova o resultado. |
+| 10 | **Qualquer planilha**: leitura de `.xlsx`, perfil das colunas, plano por regras e painel geral que abre sozinho (`docs/plano-generico.md`, partes 1 a 4 e 6). | Usuário solta planilhas de assuntos diferentes e entende o painel sem mexer em nada. |
+| 11 | **IA opcional** (`docs/plano-generico.md`, parte 5). | Usuário testa com a própria chave. |
 
 > **Nota sobre o Pages:** o repositório começa **privado**. No plano grátis do GitHub, o Pages só funciona em repositório público. Enquanto for privado, o usuário testa localmente (`npm run dev`). Quando o usuário tornar o repositório público, o deploy passa a valer.
 
@@ -222,7 +229,4 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 | Prioridade | Funcionalidade | Observação |
 |---|---|---|
 | Alta | **Ajustar ao CSV real** | Quando o usuário tiver o cabeçalho do arquivo real, revisar a seção 3 e as amostras. |
-| Média | Aceitar `.xlsx` | Ler direto no navegador, sem pedir para salvar como CSV. |
-| Média | Exportar o painel | PDF ou imagem para mandar por e-mail. |
-| Baixa | Comparar dois arquivos | Ex.: este mês x mês passado, soltando os dois. |
 | Baixa | Guardar histórico | Exigiria backend e banco. Só se o usuário pedir. |

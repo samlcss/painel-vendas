@@ -1,0 +1,287 @@
+import {
+  type Decimal,
+  detectDecimal,
+  parseDateBR,
+  parseNumberBR,
+} from "../leitura/valores.ts";
+import { normalizeName } from "../mapeamento/sugerir.ts";
+
+// Descobre o que é cada coluna, pelo nome e pelo conteúdo. É a base de tudo que o painel decide.
+// date: data | sum: número que se soma | avg: número que pede média (preço, nota)
+// category: poucos valores que se repetem | text: o resto (nomes, códigos), só aparece na tabela
+export const ROLES = ["date", "sum", "avg", "category", "text"] as const;
+export type Role = (typeof ROLES)[number];
+
+export interface Column {
+  index: number; // posição no arquivo: nome pode faltar ou se repetir
+  name: string; // já arrumado para a tela
+  role: Role;
+  money: boolean; // mostra em R$
+  percent: boolean; // as células têm "%"
+  distinct: number;
+  empty: number;
+  unreadable: number; // células que não são data ou número numa coluna de data ou número
+  ordered: boolean; // categoria com ordem própria (meses, anos)
+  code: boolean; // número que identifica (id, CEP): não serve nem para agrupar
+  numbers?: (number | null)[]; // sum e avg: valor de cada linha
+  days?: string[]; // date: aaaa-mm-dd de cada linha ("" se não for data)
+}
+
+const MOSTLY = 0.9; // 9 em cada 10 células preenchidas precisam concordar com o tipo
+const FEW = 30; // até aqui é categoria mesmo sem repetir (ex.: 12 meses)
+const LONG_TEXT = 60;
+
+// Traço e erros do Excel (#N/D, #DIV/0!) contam como célula vazia.
+const isBlank = (cell: string) =>
+  cell === "" || /^(?:-|#N\/[AD]|#[A-Z]+(?:\/0)?[!?])$/i.test(cell);
+
+const WORDS = {
+  code: /^(id|cod|codigo|cpf|cnpj|cep|rg|telefone|fone|celular|whatsapp|pedido|matricula|ean|sku|nf|nfe|protocolo|chave|ddd)$/,
+  codeStart:
+    /^(num|numero|nro|nr|n|nota)_(fiscal|nota|pedido|nf|nfe|serie|documento)/,
+  average:
+    /^(preco|unitario|unit|nota|notas|media|medio|taxa|pct|percentual|perc|percent|porcentagem|idade|temperatura|aliquota|margem|score|avaliacao|rating|altura|frequencia|indice)$/,
+  money:
+    /^(valor|valores|vlr|vl|preco|receita|receitas|faturamento|custo|custos|despesa|despesas|gasto|gastos|salario|salarios|lucro|pagamento|mensalidade|comissao)$/,
+  notMoney: /^(pct|percentual|perc|percent|porcentagem|taxa|qtd|quantidade)$/,
+  period: /^(ano|mes)$/,
+};
+
+const PRETTY: Record<string, string> = {
+  qtd: "quantidade",
+  qtde: "quantidade",
+  vlr: "valor",
+  vl: "valor",
+  dt: "data",
+  pct: "%",
+  preco: "preço",
+  unitario: "unitário",
+  media: "média",
+  medio: "médio",
+  mes: "mês",
+  codigo: "código",
+  numero: "número",
+  situacao: "situação",
+  servico: "serviço",
+  descricao: "descrição",
+  comissao: "comissão",
+  salario: "salário",
+  uf: "UF",
+  id: "ID",
+  cpf: "CPF",
+  cnpj: "CNPJ",
+  cep: "CEP",
+};
+
+// "preco_unitario" → "Preço unitario". Nome já escrito por gente ("Preço Unitário") fica como está.
+export function prettyName(raw: string, index: number): string {
+  const name = raw.trim();
+  if (name === "") return `Coluna ${index + 1}`;
+  if (/\s/.test(name)) return name;
+  const text = name
+    .split("_")
+    .filter(Boolean)
+    .map((word) => {
+      const known = PRETTY[word.toLowerCase()];
+      if (known) return known;
+      return name.includes("_") ? word.toLowerCase() : word;
+    })
+    .join(" ");
+  return text === "" ? name : text[0].toUpperCase() + text.slice(1);
+}
+
+// "Loja", "LOJA" e " loja " são o mesmo grupo.
+export const groupKey = (cell: string) =>
+  cell.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+
+const MONTHS = [
+  "jan",
+  "fev",
+  "mar",
+  "abr",
+  "mai",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "out",
+  "nov",
+  "dez",
+];
+const MONTH_NAME =
+  /^(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?:eiro|ereiro|co|il|o|ho|sto|embro|ubro)?(?:_(?:de_)?(\d{4}|\d{2}))?$/;
+
+const fullYear = (text = "0") =>
+  text.length === 2 ? 2000 + Number(text) : Number(text);
+
+// Posição no tempo de "março", "mar/26", "03/2026", "2026-03" ou de um número (ano, mês). null: não é.
+export function timeOrder(value: string): number | null {
+  const text = normalizeName(value);
+  const named = MONTH_NAME.exec(text);
+  if (named) {
+    return fullYear(named[2]) * 12 + MONTHS.indexOf(named[1]);
+  }
+  const numeric = /^(\d{1,2})_(\d{4})$/.exec(text);
+  if (numeric) return Number(numeric[2]) * 12 + Number(numeric[1]) - 1;
+  const iso = /^(\d{4})_(\d{1,2})$/.exec(text);
+  if (iso) return Number(iso[1]) * 12 + Number(iso[2]) - 1;
+  return /^\d{1,4}$/.test(text) ? Number(text) : null;
+}
+
+// Valores se repetem muito numa planilha: cada texto diferente é lido uma vez só.
+function memo<T>(read: (cell: string) => T): (cell: string) => T {
+  const known = new Map<string, T>();
+  return (cell) => {
+    let value = known.get(cell);
+    if (value === undefined) {
+      value = read(cell);
+      known.set(cell, value);
+    }
+    return value;
+  };
+}
+
+interface Scan {
+  cells: string[]; // sem espaços nas pontas; vazias viram ""
+  filled: string[];
+  distinct: Set<string>;
+  decimal: Decimal | null;
+  day: (cell: string) => string; // aaaa-mm-dd, ou "" se não for data
+  number: (cell: string) => number | null;
+}
+
+function scan(rows: string[][], index: number): Scan {
+  const cells = rows.map((row) => {
+    const cell = (row[index] ?? "").trim();
+    return isBlank(cell) ? "" : cell;
+  });
+  const filled = cells.filter((cell) => cell !== "");
+  const unique = new Set(filled);
+  const scanned: Scan = {
+    cells,
+    filled,
+    distinct: new Set([...unique].map(groupKey)),
+    decimal: detectDecimal(unique),
+    day: memo((cell) => parseDateBR(cell)?.toISOString().slice(0, 10) ?? ""),
+    // Só é chamada depois que o separador decimal da coluna está decidido.
+    number: memo((cell) =>
+      parseNumberBR(cell.replace(/%\s*$/, ""), scanned.decimal),
+    ),
+  };
+  return scanned;
+}
+
+const mostly = (cells: string[], test: (cell: string) => boolean) => {
+  // Amostra espalhada antes: não vale ler 100 mil datas numa coluna de nomes.
+  const step = Math.max(1, Math.floor(cells.length / 200));
+  const sample = cells.filter((_, i) => i % step === 0);
+  const share = (list: string[]) => list.filter(test).length / list.length;
+  return (
+    cells.length > 0 && share(sample) >= MOSTLY / 2 && share(cells) >= MOSTLY
+  );
+};
+
+function isCode(tokens: string[], name: string, filled: string[]): boolean {
+  if (!mostly(filled, (cell) => /^[\d.\-/() ]+$/.test(cell))) return false;
+  if (tokens.some((t) => WORDS.code.test(t)) || WORDS.codeStart.test(name))
+    return true;
+  if (!filled.every((cell) => /^\d+$/.test(cell))) return false;
+  if (filled.some((cell) => /^0\d+$/.test(cell))) return true; // 00123
+  // "nota" de aluno vai até 100; acima disso é nota fiscal.
+  if (tokens.includes("nota") && filled.some((cell) => Number(cell) > 100))
+    return true;
+  // 1, 2, 3, 4...: é só a contagem das linhas.
+  return (
+    filled.length > 2 &&
+    filled.every((cell, i) => Number(cell) === Number(filled[0]) + i)
+  );
+}
+
+function guessRole(name: string, scanned: Scan): Pick<Column, "role" | "code"> {
+  const { filled, distinct } = scanned;
+  const tokens = name.split("_");
+  const as = (role: Role, code = false) => ({ role, code });
+  if (filled.length === 0) return as("text");
+  if (mostly(filled, (cell) => scanned.day(cell) !== "")) return as("date");
+  const period = tokens.some((t) => WORDS.period.test(t));
+  const isPeriod = (cell: string) => {
+    const n = Number(cell);
+    return (
+      Number.isInteger(n) && ((n >= 1 && n <= 12) || (n >= 1900 && n < 2101))
+    );
+  };
+  if (period && filled.every(isPeriod)) return as("category");
+  if (isCode(tokens, name, filled)) return as("text", true);
+  if (mostly(filled, (cell) => scanned.number(cell) !== null)) {
+    const total = tokens.includes("total");
+    const average =
+      filled.some((cell) => cell.endsWith("%")) ||
+      tokens.some((t) => WORDS.average.test(t));
+    return as(average && !total ? "avg" : "sum");
+  }
+  const long =
+    filled.reduce((sum, cell) => sum + cell.length, 0) / filled.length >
+    LONG_TEXT;
+  const repeats = distinct.size <= FEW || distinct.size <= filled.length / 2;
+  return as(repeats && !long ? "category" : "text");
+}
+
+// overrides: o que a pessoa corrigiu em "Ajustar" (posição da coluna → papel).
+export function profileColumns(
+  header: string[],
+  rows: string[][],
+  overrides: ReadonlyMap<number, Role> = new Map(),
+): Column[] {
+  const names = header.map(normalizeName);
+  const hasPrice = names.some((name) =>
+    name.split("_").some((t) => WORDS.money.test(t)),
+  );
+  const scans = header.map((_, index) => scan(rows, index));
+  // Coluna em dúvida ("1.249") segue as outras do mesmo arquivo, se elas concordam entre si.
+  const styles = new Set(scans.map((s) => s.decimal).filter(Boolean));
+  const fileDecimal = styles.size === 1 ? [...styles][0] : null;
+
+  return header.map((raw, index) => {
+    const scanned = scans[index];
+    scanned.decimal ??= fileDecimal;
+    const { cells, filled, distinct } = scanned;
+    const guess = guessRole(names[index], scanned);
+    const role = overrides.get(index) ?? guess.role;
+    const tokens = names[index].split("_");
+    const percent = filled.some((cell) => cell.endsWith("%"));
+    const column: Column = {
+      index,
+      name: prettyName(raw, index),
+      role,
+      percent,
+      money:
+        (role === "sum" || role === "avg") &&
+        !percent &&
+        !tokens.some((t) => WORDS.notMoney.test(t)) &&
+        (tokens.some((t) => WORDS.money.test(t)) ||
+          (names[index] === "total" && hasPrice) ||
+          filled.some((cell) => /^-?\s*R\$/i.test(cell))),
+      distinct: distinct.size,
+      empty: cells.length - filled.length,
+      unreadable: 0,
+      ordered:
+        role === "category" &&
+        distinct.size > 1 &&
+        ([...distinct].every(
+          (v) => timeOrder(v) !== null && !/^\d+$/.test(v),
+        ) ||
+          (tokens.some((t) => WORDS.period.test(t)) &&
+            [...distinct].every((v) => timeOrder(v) !== null))),
+      code: guess.code,
+    };
+    if (role === "sum" || role === "avg") {
+      column.numbers = cells.map(scanned.number);
+      column.unreadable =
+        filled.length - column.numbers.filter((n) => n !== null).length;
+    } else if (role === "date") {
+      column.days = cells.map(scanned.day);
+      column.unreadable = filled.length - column.days.filter(Boolean).length;
+    }
+    return column;
+  });
+}

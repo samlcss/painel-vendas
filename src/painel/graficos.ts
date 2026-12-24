@@ -24,7 +24,13 @@ const axisMoney = (n: number) => n.toLocaleString("pt-BR");
 
 export interface Chart {
   // goal: linha tracejada da meta (valor igual em todo o eixo); null = sem meta.
-  setData(categories: string[], values: number[], goal?: number | null): void;
+  // format: como mostrar o valor (o padrão é em reais).
+  setData(
+    categories: string[],
+    values: number[],
+    goal?: number | null,
+    format?: (n: number) => string,
+  ): void;
   dispose(): void;
 }
 
@@ -143,7 +149,7 @@ function create(
     }),
   });
   return {
-    setData(categories, values, goal = null) {
+    setData(categories, values, goal = null, format = money) {
       chart.setOption({
         tooltip: {
           // Elementos com textContent, nunca texto HTML: o nome do canal vem do CSV.
@@ -154,16 +160,17 @@ function create(
             const box = el("div", "");
             box.append(
               el("div", "", categoryName(category)),
-              el("div", "font-semibold", money(values[point.dataIndex])),
+              el("div", "font-semibold", format(values[point.dataIndex])),
             );
             if (goal !== null)
-              box.append(el("div", "text-sm", `Meta: ${money(goal)}`));
+              box.append(el("div", "text-sm", `Meta: ${format(goal)}`));
             return box;
           },
         },
         xAxis: xAxisFor(categories),
         series: [
-          { data: values },
+          // Linha com um ponto só não aparece: nesse caso, mostra o ponto.
+          { data: values, symbol: values.length === 1 ? "circle" : "none" },
           { data: goal === null ? [] : categories.map(() => goal) },
         ],
       });

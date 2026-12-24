@@ -1,17 +1,46 @@
 // Números e datas no formato brasileiro (e o número americano, que também aparece).
 
+export type Decimal = "." | ",";
+
+const DOT_DECIMAL =
+  /^0\.\d+$|^\d+\.(\d{1,2}|\d{4,})$|^\d{4,}\.\d+$|,\d{3}\.\d+$/;
+const COMMA_DECIMAL =
+  /^0,\d+$|^\d+,(\d{1,2}|\d{4,})$|^\d{4,},\d+$|\.\d{3},\d+$/;
+
+// "1.249" é 1249 ou 1,249? Um valor sem dúvida na mesma coluna ("0.5" ou "1.249,90") responde.
+// null: nenhum valor resolve a dúvida, ou eles se contradizem.
+export function detectDecimal(cells: Iterable<string>): Decimal | null {
+  let dot = false;
+  let comma = false;
+  for (const cell of cells) {
+    const digits = cell.replace(/[^\d.,]/g, "");
+    dot ||= DOT_DECIMAL.test(digits);
+    comma ||= COMMA_DECIMAL.test(digits);
+  }
+  return dot === comma ? null : dot ? "." : ",";
+}
+
 const NUMBER = /^([-+])?(?:R\$)?(\d[\d.,]*)$/i;
 
 // "1.249,90" e "1249.90" viram 1249.9. Devolve null se não for número.
 // shortcut: "1.249" vira 1249 (milhar BR), nunca 1,249. Dinheiro costuma ter 2 casas; revisar se aparecer coluna com 3 casas.
-export function parseNumberBR(raw: string): number | null {
+// decimal: quando se sabe qual é o separador decimal da coluna (ver detectDecimal), a dúvida some.
+export function parseNumberBR(
+  raw: string,
+  decimal: Decimal | null = null,
+): number | null {
   const match = NUMBER.exec(raw.replace(/\s/g, ""));
   if (!match) return null;
   const digits = match[2];
   const lastDot = digits.lastIndexOf(".");
   const lastComma = digits.lastIndexOf(",");
   let normalized: string;
-  if (lastDot >= 0 && lastComma >= 0) {
+  if (
+    decimal === "." &&
+    /^\d{1,3}(,\d{3})*(\.\d*)?$|^\d+(\.\d*)?$/.test(digits)
+  ) {
+    normalized = digits.replaceAll(",", "");
+  } else if (lastDot >= 0 && lastComma >= 0) {
     // O último separador é o decimal; o outro é de milhar.
     const [decimal, thousands] = lastDot > lastComma ? [".", ","] : [",", "."];
     normalized = digits.replaceAll(thousands, "").replace(decimal, ".");

@@ -34,6 +34,15 @@ for (const [device, size] of [
     expect(await violations(page), "mensagem de erro").toEqual([]);
 
     await drop(page, toCsv(generateSales(300, 1)));
+    await page.getByText("Ajustar", { exact: true }).click();
+    for (const table of await page
+      .getByText(/^Ver (os dados|a planilha)/)
+      .all())
+      await table.click();
+    expect(await violations(page), "painel geral").toEqual([]);
+    await page
+      .getByRole("button", { name: "Abrir o painel de vendas" })
+      .click();
     await page
       .getByRole("heading", { name: "Quais colunas são quais?" })
       .waitFor();

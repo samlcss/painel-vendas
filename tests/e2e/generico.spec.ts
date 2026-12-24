@@ -1,0 +1,239 @@
+import { readFile } from "node:fs/promises";
+import { expect, type Page, test } from "@playwright/test";
+import { sampleSheets, toXlsx, type XlsxCell } from "../../tools/planilhas.ts";
+import { openSales } from "./ajuda.ts";
+
+const drop = (page: Page, content: string | Uint8Array, name: string) =>
+  page.locator("#file-input").setInputFiles({
+    name,
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(content),
+  });
+const dropSheet = (page: Page, sheets: Record<string, XlsxCell[][]>) =>
+  drop(page, toXlsx(sheets), "planilha.xlsx");
+const card = (page: Page, title: string) =>
+  page.locator(`#dashboard p:text-is("${title}") + p`);
+const highlights = (page: Page) =>
+  page.getByRole("list", { name: "Destaques" }).getByRole("listitem");
+const adjust = (page: Page) => page.getByText("Ajustar", { exact: true });
+const chartTitles = (page: Page) => page.locator("#dashboard h3");
+
+let problems: string[] = [];
+test.beforeEach(async ({ page }) => {
+  problems = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (!url.startsWith("http://localhost:4173") && !url.startsWith("blob:"))
+      problems.push(`pedido externo: ${url}`);
+  });
+  page.on(
+    "console",
+    (m) => m.type() === "error" && problems.push(`console: ${m.text()}`),
+  );
+  page.on("pageerror", (error) =>
+    problems.push(`erro da página: ${error.message}`),
+  );
+  await page.goto("/");
+});
+test.afterEach(() => expect(problems).toEqual([]));
+
+// Conferido à mão: Recife 100 + 50 = 150; Natal 30. Nota média: (5 + 4 + 3) / 3 = 4.
+const CITIES = [
+  "data;cidade;valor;nota_cliente",
+  "05/12/2026;Recife;100,00;5",
+  "06/12/2026;RECIFE;50,00;4",
+  "07/12/2026;Natal;30,00;3",
+  "",
+].join("\r\n");
+
+test("soltou, abriu: números, destaques e gráficos, sem nenhuma pergunta", async ({
+  page,
+}) => {
+  await drop(page, CITIES, "cidades.csv");
+  await expect(
+    page.getByRole("heading", { name: "Painel", exact: true }),
+  ).toBeFocused();
+  await expect(card(page, "Valor total")).toHaveText(/^R\$\s180,00$/);
+  await expect(card(page, "Média de nota cliente")).toHaveText("4");
+  await expect(card(page, "Quantidade de linhas")).toHaveText("3");
+  await expect(chartTitles(page)).toHaveText([
+    "Valor total por dia",
+    "Valor total por cidade",
+  ]);
+  await expect(highlights(page)).toHaveText([
+    /^Maior valor total por dia: 05\/12\/2026 \(R\$\s100,00\)\.$/,
+    /^Maior valor total por cidade: Recife \(R\$\s150,00\)\.$/,
+  ]);
+  await expect(page.locator("#dashboard canvas")).toHaveCount(2);
+  await expect(page.locator("#mapping")).toBeHidden();
+  await expect(page.getByLabel("Data", { exact: true })).toBeHidden(); // "Ajustar" fechado
+});
+
+test("período: filtra números, destaques e a planilha completa", async ({
+  page,
+}) => {
+  await drop(page, CITIES, "cidades.csv");
+  await page
+    .getByRole("textbox", { name: "De", exact: true })
+    .fill("2026-12-07");
+  await expect(card(page, "Valor total")).toHaveText(/^R\$\s30,00$/);
+  await expect(highlights(page)).toHaveCount(0); // uma cidade só não é destaque
+  await page.getByText("Ver a planilha completa").click();
+  const table = page.getByRole("table", { name: "Planilha completa" });
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(table.locator("tbody td")).toHaveText([
+    "07/12/2026",
+    "Natal",
+    "30,00",
+    "3",
+  ]);
+  await page
+    .getByRole("textbox", { name: "até", exact: true })
+    .fill("2026-12-01");
+  await expect(page.getByText("A data inicial é depois")).toBeVisible();
+});
+
+for (const [name, rows] of Object.entries(sampleSheets())) {
+  test(`planilha .xlsx de ${name}: todos os gráficos aparecem`, async ({
+    page,
+  }, info) => {
+    await dropSheet(page, { Dados: rows });
+    const expected = { varejo: 8, estoque: 2, notas: 2, despesas: 3 }[name];
+    await expect(page.locator("#dashboard canvas")).toHaveCount(expected ?? 0);
+    await info.attach(name, {
+      body: await page.screenshot({
+        fullPage: true,
+        path: info.outputPath(`${name}.png`),
+      }),
+      contentType: "image/png",
+    });
+  });
+}
+
+test("várias abas: abre a maior, e dá para trocar em Ajustar", async ({
+  page,
+}) => {
+  await dropSheet(page, {
+    Capa: [["Relatório", "2026"]],
+    Itens: [
+      ["item", "peso"],
+      ["a", 1.249],
+      ["b", 2],
+      ["a", 1],
+    ],
+    Equipe: [
+      ["nome", "horas"],
+      ["Ana", 10],
+      ["Bia", 5],
+    ],
+  });
+  await expect(card(page, "Total de peso")).toHaveText("4,25");
+  await adjust(page).click();
+  await page.getByLabel("Aba da planilha").selectOption("Equipe");
+  await expect(card(page, "Total de horas")).toHaveText("15");
+});
+
+test("corrigir uma coluna em Ajustar refaz o painel e mantém o foco", async ({
+  page,
+}) => {
+  await drop(page, "setor;horas\r\nA;2\r\nA;4\r\nB;9\r\n", "horas.csv");
+  await expect(card(page, "Total de horas")).toHaveText("15");
+  await adjust(page).click();
+  const select = page.getByLabel("Horas", { exact: true });
+  await select.selectOption({ label: "Número para tirar a média" });
+  await expect(card(page, "Média de horas")).toHaveText("5");
+  await expect(page.getByLabel("Horas", { exact: true })).toBeFocused();
+});
+
+test("só textos: conta as linhas de cada grupo", async ({ page }) => {
+  await drop(page, "nome;turma\r\nAna;A\r\nBia;A\r\nCaio;B\r\n", "a.csv");
+  await expect(card(page, "Quantidade de linhas")).toHaveText("3");
+  await expect(highlights(page).last()).toHaveText(
+    "Maior quantidade de linhas por turma: A (2).",
+  );
+});
+
+test("texto da planilha nunca vira HTML", async ({ page }) => {
+  await dropSheet(page, {
+    "<b>aba</b>": [
+      ["<i>grupo</i> x", "valor"],
+      ["<img src=x onerror=alert(1)>", 10],
+      ["<u>b</u>", 5],
+    ],
+    outra: [["a", "b"]],
+  });
+  await expect(page.locator("#dashboard canvas")).toHaveCount(1);
+  await adjust(page).click();
+  await page.getByText("Ver a planilha completa").click();
+  const area = page.locator('#dashboard [role="img"]');
+  await area.scrollIntoViewIfNeeded();
+  await area.hover();
+  await expect(highlights(page)).toContainText([
+    "<img src=x onerror=alert(1)>",
+  ]);
+  await expect(page.locator("main b, main i, main u, main img")).toHaveCount(0);
+});
+
+test("o painel de vendas só é oferecido para planilha de vendas, e dá para voltar", async ({
+  page,
+}) => {
+  await drop(page, CITIES, "cidades.csv");
+  await adjust(page).click();
+  await expect(
+    page.getByRole("button", { name: "Abrir o painel de vendas" }),
+  ).toHaveCount(0);
+
+  await drop(
+    page,
+    "data;valor;canal\r\n05/12/2026;10,00;LOJA\r\n06/12/2026;5,00;SITE\r\n",
+    "vendas.csv",
+  );
+  await openSales(page);
+  await page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
+  await expect(card(page, "Faturamento")).toHaveText(/^R\$\s15,00$/);
+  await page.getByRole("button", { name: "Voltar ao painel geral" }).click();
+  await expect(card(page, "Valor total")).toHaveText(/^R\$\s15,00$/);
+});
+
+test("baixar imagem funciona no painel geral", async ({ page }) => {
+  await dropSheet(page, { Dados: sampleSheets().varejo });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Baixar imagem (PNG)" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("painel.png");
+  const bytes = await readFile((await download.path()) as string);
+  expect(bytes.readUInt32BE(16)).toBe(2400);
+});
+
+test("no celular não há rolagem lateral", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await dropSheet(page, { Dados: sampleSheets().varejo });
+  await expect(page.locator("#dashboard canvas")).toHaveCount(8);
+  await adjust(page).click();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("100 mil linhas e 14 colunas: o painel abre em menos de 3 s em CSV", async ({
+  page,
+}) => {
+  const [header, ...rows] = sampleSheets().varejo;
+  const text = (cell: XlsxCell) =>
+    cell instanceof Date
+      ? cell.toISOString().slice(0, 10)
+      : String(cell).replace(".", ",");
+  const lines = rows.map((row) => row.map(text).join(";"));
+  const body = Array.from({ length: 200 }, () => lines.join("\r\n"));
+  const csv = [header.join(";"), ...body].join("\r\n");
+  const started = Date.now();
+  await drop(page, csv, "grande.csv");
+  await expect(card(page, "Quantidade de linhas")).toHaveText("100.000", {
+    timeout: 15_000,
+  });
+  const ms = Date.now() - started;
+  console.log(`100 mil linhas em ${ms} ms`);
+  expect(ms).toBeLessThan(3000);
+});

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { palettes } from "../../src/config.ts";
 import { generateSales, toCsv } from "../../tools/gerar_amostras.ts";
+import { confirmMapping, openSales } from "./ajuda.ts";
 
 const drop = (page: Page, content: string) =>
   page.locator("#file-input").setInputFiles({
@@ -9,8 +10,6 @@ const drop = (page: Page, content: string) =>
     mimeType: "text/csv",
     buffer: Buffer.from(content),
   });
-const confirmMapping = (page: Page) =>
-  page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 const SMALL = [
@@ -179,6 +178,9 @@ for (const palette of ["padrao", "pastel"] as const) {
         ).toEqual([]);
       await check("tela inicial");
       await drop(page, toCsv(generateSales(300, 1)));
+      await page.locator("#dashboard canvas").first().waitFor();
+      await check("painel geral");
+      await openSales(page);
       await page
         .getByRole("heading", { name: "Quais colunas são quais?" })
         .waitFor();
@@ -216,7 +218,7 @@ test("a apresentação inicial some quando um arquivo é lido", async ({
   page,
 }) => {
   await expect(page.getByText("Solte o arquivo.")).toBeVisible();
-  await expect(page.getByText("Confira as colunas.")).toBeVisible();
+  await expect(page.getByText("Espere um instante.")).toBeVisible();
   await drop(page, SMALL);
   await confirmMapping(page);
   await expect(page.getByText("Solte o arquivo.")).toBeHidden();

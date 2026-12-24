@@ -11,7 +11,7 @@
 3. Revise o diff `main...etapa-N-...` com a lista abaixo.
 4. Responda no formato da seção "Formato da resposta".
 
-Não sugira trocar decisões fechadas (tudo no navegador, TypeScript + Vite, Tailwind, Biome, Papa Parse, ECharts, GitHub Pages),
+Não sugira trocar decisões fechadas (tudo no navegador, TypeScript + Vite, Tailwind, Biome, Papa Parse, read-excel-file, ECharts, GitHub Pages),
 a menos que exista um problema grave. Nesse caso, explique o problema.
 
 ## O que verificar
@@ -22,7 +22,8 @@ a menos que exista um problema grave. Nesse caso, explique o problema.
 - Conteúdo do CSV nunca vai para `innerHTML`, `outerHTML`, `insertAdjacentHTML` ou atributos `on*`.
 - Content-Security-Policy presente e sem `unsafe-eval`.
 - Limite de 30 MB conferido **antes** de ler o arquivo.
-- Arquivo binário (ZIP, `.xlsx` renomeado) recusado pelos primeiros bytes, não só pela extensão.
+- Tipo real conferido pelos primeiros bytes: `.csv` precisa ser texto e `.xlsx` precisa ser ZIP.
+- Tamanho descompactado do `.xlsx` conferido antes de abrir (bomba ZIP).
 - Limites de colunas e linhas aplicados.
 - Nenhum CSV real commitado. `amostras/` no `.gitignore`.
 
@@ -32,6 +33,7 @@ a menos que exista um problema grave. Nesse caso, explique o problema.
 - Windows-1252 e UTF-8 (com e sem BOM) lidos certo.
 - Linhas de lixo (título, "Total") ignoradas e listadas no resumo.
 - Pedidos contados de forma distinta. Cancelados fora das somas.
+- Painel geral: códigos nunca são somados, preços e notas usam média, "Outros" não soma médias.
 - Somas de dinheiro sem erro de arredondamento visível (ex.: somar em centavos inteiros).
 - Erros chegam ao usuário em português e dizem o que fazer.
 
