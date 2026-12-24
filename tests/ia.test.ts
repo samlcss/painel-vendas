@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { profileColumns } from "../src/perfil/perfil.ts";
-import { askAi, columnSummary, planFromAi } from "../src/plano/ia.ts";
+import {
+  askAi,
+  columnSummary,
+  headerLooksLikeData,
+  planFromAi,
+} from "../src/plano/ia.ts";
 import { MAX_CARDS, MAX_CHARTS, type Metric } from "../src/plano/plano.ts";
 
 // 0 id | 1 data | 2 entrega | 3 cidade | 4 país (um valor só) | 5 valor | 6 preço
@@ -51,6 +56,41 @@ describe("resumo enviado à IA", () => {
     const summary = columnSummary([long], null);
     expect(summary).not.toContain("Linhas da planilha");
     expect(summary.length).toBeLessThan(200);
+  });
+});
+
+describe("planilha sem cabeçalho", () => {
+  const looks = (name: string) =>
+    headerLooksLikeData(profileColumns(["Cidade", name], [["a", "b"]]));
+  it.each([
+    "111.222.333-44",
+    "11122233344",
+    "12.345.678/0001-90",
+    "98765-4321",
+    "(81) 3333-4444",
+    "maria_souza@exemplo.com",
+    "05/12/2026",
+    "2026-12-05",
+    "1.500,00",
+    "R$ 90,5",
+    "1249.90",
+  ])("%s é dado, não nome de coluna", (name) => {
+    expect(looks(name)).toBe(true);
+  });
+  it.each([
+    "valor_total",
+    "2024",
+    "2024-2025",
+    "Safra 2024/2025",
+    "jan/26",
+    "03/2026",
+    "202401",
+    "Valor (R$)",
+    "Desconto 10%",
+    "nota_1",
+    "",
+  ])("%j pode ser nome de coluna", (name) => {
+    expect(looks(name)).toBe(false);
   });
 });
 

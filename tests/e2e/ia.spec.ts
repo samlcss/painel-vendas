@@ -165,6 +165,43 @@ for (const [name, status, body, text] of [
     await expect(send(page)).toBeEnabled();
   });
 
+test("IA que não responde: um pedido só, e a mensagem não culpa a internet", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let requests = 0;
+  await page.route(API, () => {
+    requests++; // nunca responde
+  });
+  await openAi(page);
+  const asked = page.waitForRequest(API);
+  await send(page).click();
+  await asked;
+  await page.clock.runFor(121_000);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "demorou demais" }),
+  ).toBeVisible();
+  await page.clock.runFor(60_000);
+  expect(requests).toBe(1);
+  await expect(titles(page).first()).toHaveText(AUTOMATIC);
+});
+
+test("planilha sem cabeçalho: a IA fica desligada e explica", async ({
+  page,
+}) => {
+  await drop(
+    page,
+    "Maria;111.222.333-44;1.500,00\r\nJoao;222.333.444-55;900,00\r\nAna;333.444.555-66;700,00",
+    "sem_cabecalho.csv",
+  );
+  await expect(page.locator("#file-name")).toHaveText("sem_cabecalho.csv");
+  await page.getByText("Ajustar", { exact: true }).click();
+  await page.getByText("Montar com IA (opcional)").click();
+  await expect(page.getByText("a IA fica desligada aqui")).toBeVisible();
+  await expect(send(page)).toHaveCount(0);
+  await expect(page.getByLabel("Sua chave da Anthropic")).toHaveCount(0);
+});
+
 test("sem internet: explica e mantém o painel", async ({ page }) => {
   await page.route(API, (route) => route.abort());
   await openAi(page);

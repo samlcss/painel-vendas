@@ -9,11 +9,28 @@ const BUTTON =
 
 // "Montar com IA", dentro de "Ajustar". Recolhido: o cliente final não precisa disto.
 export function aiSection(
-  summary: string, // o texto exato que será enviado
+  summary: string | null, // o texto exato que será enviado; null: a planilha parece não ter cabeçalho
   onReply: (reply: unknown) => void, // lança AiError se não der para desenhar
   onRules: () => void,
 ): HTMLElement {
   const box = el("details", "min-w-0");
+  box.append(
+    el(
+      "summary",
+      "cursor-pointer font-medium text-primary",
+      "Montar com IA (opcional)",
+    ),
+  );
+  if (summary === null) {
+    box.append(
+      el(
+        "p",
+        "mt-3",
+        "A primeira linha desta planilha parece ter dados, e não os nomes das colunas. Para não enviar esses dados, a IA fica desligada aqui. Escreva o nome de cada coluna na primeira linha e solte a planilha de novo.",
+      ),
+    );
+    return box;
+  }
   const preview = el(
     "pre",
     "mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-background p-3 text-xs",
@@ -61,7 +78,7 @@ export function aiSection(
   send.addEventListener("click", async () => {
     send.disabled = true;
     error.hidden = true;
-    status.textContent = "A IA está pensando. Pode levar um minuto.";
+    status.textContent = "A IA está pensando. Pode levar até dois minutos.";
     // Outro arquivo ou o painel de vendas foi aberto enquanto a IA pensava: a resposta não serve mais.
     const stale = () => !box.isConnected || byId("summary").hidden;
     try {
@@ -114,13 +131,6 @@ export function aiSection(
     status,
     error,
   );
-  box.append(
-    el(
-      "summary",
-      "cursor-pointer font-medium text-primary",
-      "Montar com IA (opcional)",
-    ),
-    content,
-  );
+  box.append(content);
   return box;
 }

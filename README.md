@@ -86,7 +86,8 @@ Em "Ajustar" → "Montar com IA (opcional)". O painel funciona inteiro sem ela.
 - **O que vai:** nome, papel, quantidade de valores diferentes e de vazios de cada coluna, se é em reais, em % ou de tempo, e o número de linhas. **Nenhuma linha e nenhum valor da planilha.** A Anthropic pode guardar o pedido por 30 dias.
 - **A chave** fica só na memória da página e some ao fechar ou recarregar. O uso é cobrado na conta de quem é dono da chave.
 - **A resposta** é uma lista de colunas e contas, em formato fixo. Passa pela mesma validação das regras e por outras (sem gráfico repetido, sem somar preço ou nota). Nenhum texto da IA aparece na tela, e nada que ela manda é executado.
-- **Se falhar** (chave errada, sem crédito, sem internet), o painel continua como estava.
+- **Planilha sem cabeçalho:** a primeira linha de dados viraria nome de coluna. Se ela tem CPF, CNPJ, telefone, e-mail, data ou valor, a IA fica desligada. Uma linha só com nomes de pessoas não é percebida: confira o texto antes de enviar.
+- **Se falhar** (chave errada, sem crédito, sem internet, demora de mais de 2 minutos), o painel continua como estava. O site nunca repete o pedido sozinho, porque cada um pode ser cobrado.
 - **Limite:** sem ver os valores, a IA escolhe melhor o que mostrar, mas não muda as contas nem filtra linhas.
 - Mudar o papel de uma coluna em "Ajustar" volta ao painel automático.
 

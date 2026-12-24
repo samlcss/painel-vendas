@@ -23,7 +23,12 @@ import { hideDashboard } from "./painel/pecas.ts";
 import { showDashboard } from "./painel/tela.ts";
 import { type Table, unpivotPeriods } from "./perfil/meses.ts";
 import { type Column, profileColumns, type Role } from "./perfil/perfil.ts";
-import { AiError, columnSummary, planFromAi } from "./plano/ia.ts";
+import {
+  AiError,
+  columnSummary,
+  headerLooksLikeData,
+  planFromAi,
+} from "./plano/ia.ts";
 import { type DashboardPlan, validatePlan } from "./plano/plano.ts";
 import { planByRules } from "./plano/regras.ts";
 import { applyTheme, loadTheme, mountThemeControls } from "./tema.ts";
@@ -137,7 +142,9 @@ function showPanel(
       onSheet: openSheet,
       onSales: looksLikeSales ? () => openSales(result, suggested) : null,
       ai: aiSection(
-        columnSummary(columns, opened ? null : rows.length),
+        headerLooksLikeData(columns)
+          ? null
+          : columnSummary(columns, opened ? null : rows.length),
         (reply) => {
           const chosen = planFromAi(reply, columns, !opened);
           if (

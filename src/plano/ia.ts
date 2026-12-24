@@ -1,3 +1,4 @@
+import { parseDateBR } from "../leitura/valores.ts";
 import type { Column, Role } from "../perfil/perfil.ts";
 import {
   type ChartSpec,
@@ -19,6 +20,20 @@ const ROLE_NAMES: Record<Role, string> = {
   date: "data",
   text: "texto",
 };
+
+// Sem cabeçalho, a primeira linha de dados vira "nome de coluna" e iria para a IA.
+// shortcut: só vê CPF, CNPJ, telefone, e-mail, data e valor; uma linha só com nomes de gente passa.
+export function headerLooksLikeData(columns: Column[]): boolean {
+  return columns.some(
+    ({ name }) =>
+      /\S@\S/.test(name) ||
+      /\d{3}\.\d{3}\.\d{3}|\d{3}\.\d{3}\/\d{4}|\d{5}-\d{4}|\(\d{2}\)\s*\d{4}|\d{7}/.test(
+        name,
+      ) ||
+      /^-?(?:R\$\s*)?-?(?:[\d.]*\d,\d{1,2}|\d+\.\d{2})$/i.test(name) ||
+      parseDateBR(name) !== null,
+  );
+}
 
 // O texto exato que sai do navegador. Campo por campo, de propósito: a coluna inteira traz os
 // valores das células (numbers, days), e eles nunca podem ir junto.
@@ -115,8 +130,8 @@ export async function askAi(key: string, summary: string): Promise<unknown> {
     const client = new sdk.default({
       apiKey: key,
       dangerouslyAllowBrowser: true, // a chave é da própria pessoa e só existe nesta página
-      timeout: 90_000,
-      maxRetries: 1,
+      timeout: 120_000,
+      maxRetries: 0, // cada pedido pode ser cobrado: tentar de novo é escolha da pessoa
     });
     const response = await client.beta.messages.create({
       model: MODEL,
@@ -149,6 +164,10 @@ export async function askAi(key: string, summary: string): Promise<unknown> {
     if (error instanceof sdk.InternalServerError)
       throw new AiError(
         "O serviço da Anthropic está com problema agora. Tente de novo daqui a pouco.",
+      );
+    if (error instanceof sdk.APIConnectionTimeoutError)
+      throw new AiError(
+        "A IA demorou demais e eu parei de esperar. Esse pedido pode ter sido cobrado. Tente de novo mais tarde.",
       );
     if (error instanceof sdk.APIConnectionError)
       throw new AiError(
