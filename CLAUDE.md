@@ -2,20 +2,25 @@
 
 > Este arquivo guia o agente que programa o projeto. Leia tudo antes de começar uma etapa.
 > Escreva em português simples: frases curtas, voz ativa, um assunto por frase.
+> Leia também o `docs/status.md`: onde paramos, decisões em aberto e próximos passos. Atualize-o no fim de cada sessão.
 
 ---
 
 ## 1. O que é o projeto
 
-Um site onde a pessoa **arrasta e solta** o CSV de vendas de **uma loja**.
-O site lê o arquivo, calcula os números e mostra um **painel** com gráficos e cartões
-(faturamento por dia, vendas por canal, meta x realizado etc.).
+Um site onde a pessoa **arrasta e solta** **qualquer planilha** (`.csv` ou `.xlsx`).
+O site descobre o tipo de cada coluna, decide o que mostrar e monta um **painel** com gráficos e cartões.
+**O cliente final não entende de interface: ele solta o arquivo e já entende o painel.** Sem perguntas no caminho e com o mínimo de botões.
+O painel de vendas (canal, metas, comparação) continua como um modo próprio.
+O plano da mudança está em `docs/plano-generico.md`.
 
 - Tudo roda **no navegador**. Não existe backend, banco nem servidor.
 - O site fica no **GitHub Pages**.
-- **Os dados nunca saem do computador da pessoa.** Nenhum envio pela rede.
+- **As linhas da planilha nunca saem do computador da pessoa.**
+- **Única exceção de rede:** a IA opcional. Vem desligada. Envia só o resumo das colunas, e a pessoa vê o que será enviado antes.
 - Os arquivos **não são guardados**. Fechou a página, os dados somem.
-- Tudo é **grátis**. Não use nenhuma API paga.
+- O site é **grátis** e funciona inteiro sem IA. Quem liga a IA usa a própria chave e paga o próprio uso.
+- **Nunca** coloque uma chave de API no código, nos testes ou no repositório.
 
 ---
 
@@ -31,8 +36,8 @@ O site lê o arquivo, calcula os números e mostra um **painel** com gráficos e
 | Lint e formatação | **Biome** (uma ferramenta só, no lugar de ESLint + Prettier). |
 | Node | Versão **LTS** fixada no `.nvmrc`, igual no computador e na Action. |
 | Testes | **Vitest** (lógica) e **Playwright** (fluxo de soltar o arquivo e ver o painel). |
-| Formato aceito | **`.csv`**. Se a pessoa soltar `.xlsx` ou `.xls`, mostre: "Salve a planilha como CSV e tente de novo." |
-| Um arquivo | Um CSV = **uma loja**. Não existe troca de loja dentro do mesmo arquivo. |
+| Formato aceito | **`.csv`** e **`.xlsx`**. O `.xls` antigo é recusado: "Salve como .xlsx ou CSV e tente de novo." |
+| Um arquivo | No modo vendas, um arquivo = **uma loja**. |
 | Metas | **Não vêm no CSV.** A pessoa digita na tela. O navegador guarda (`localStorage`). |
 | Nomes e cores | Ficam num só lugar: `src/config.ts`. Os nomes dos cartões e as cores **ainda serão definidos** com o usuário. Use valores provisórios e neutros. |
 | Volume | Até **~100 mil linhas** e **30 MB** por arquivo. |
@@ -127,7 +132,7 @@ O arquivo vem de fora. Trate como perigoso, mesmo sendo só texto.
 1. **Tamanho**: máximo 30 MB. Confira antes de ler.
 2. **Tipo real**: confira os primeiros bytes. Recuse binários (ZIP, `.xlsx` renomeado, executáveis). Um CSV é texto: recuse se houver bytes nulos.
 3. **Nunca use `innerHTML`** com conteúdo do CSV. Use `textContent`. Um nome de cliente pode conter `<script>`.
-4. **Nenhum dado sai do navegador.** Nada de analytics, fontes ou scripts de CDN externa. Tudo vem empacotado pelo Vite.
+4. **Nenhum dado sai do navegador**, fora o resumo das colunas na IA opcional (seção 1). Nada de analytics, fontes ou scripts de CDN externa. Tudo vem empacotado pelo Vite.
 5. **Content-Security-Policy** na página: `default-src 'self'`, sem `unsafe-eval`.
 6. **Limites de leitura**: máximo de 200 colunas e 500 mil linhas. Acima disso, recuse com mensagem clara.
 7. **Se o sistema um dia gerar CSV** (exportar): escape células que começam com `=`, `+`, `-` ou `@` (injeção de fórmula).
