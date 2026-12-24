@@ -49,7 +49,7 @@ describe("planilhas de assuntos variados: o painel acerta sozinho", () => {
     };
   };
 
-  it("varejo (as colunas do CSV do amigo)", () => {
+  it("varejo (vendas com muitas colunas)", () => {
     const { columns, cards, charts, steps } = planOf("varejo");
     expect(roles(columns)).toEqual([
       "text", // id_venda

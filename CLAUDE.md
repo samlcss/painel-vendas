@@ -2,7 +2,8 @@
 
 > Este arquivo guia o agente que programa o projeto. Leia tudo antes de começar uma etapa.
 > Escreva em português simples: frases curtas, voz ativa, um assunto por frase.
-> Leia também o `docs/status.md`: onde paramos, decisões em aberto e próximos passos. Atualize-o no fim de cada sessão.
+> Se existir, leia também o `docs/status.md`: onde paramos e próximos passos. Atualize-o no fim de cada sessão.
+> A pasta `docs/` é só local (está no `.gitignore`), porque o repositório é público. Nunca a envie ao GitHub.
 
 ---
 
@@ -12,7 +13,7 @@ Um site onde a pessoa **arrasta e solta** **qualquer planilha** (`.csv` ou `.xls
 O site descobre o tipo de cada coluna, decide o que mostrar e monta um **painel** com gráficos e cartões.
 **O cliente final não entende de interface: ele solta o arquivo e já entende o painel.** Sem perguntas no caminho e com o mínimo de botões.
 O painel de vendas (canal, metas, comparação) continua como um modo próprio.
-O plano da mudança está em `docs/plano-generico.md`.
+As etapas 10 e 11 da seção 8 descrevem a mudança.
 
 - Tudo roda **no navegador**. Não existe backend, banco nem servidor.
 - O site fica no **GitHub Pages**.
@@ -182,8 +183,8 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 | 7 | **Visual**: tela inicial, painel reorganizado, modo noturno, seletor de paletas (azul e cinza, pastel), fonte IBM Plex Sans empacotada, botão Ampliar nos gráficos. | Usuário aprova o visual nas 4 combinações de tema, no computador e no celular. |
 | 8 | **Exportar o painel**: imagem (PNG) e PDF (pela impressão do navegador), sem biblioteca nova e sem rede. | Usuário baixa a imagem e salva o PDF e aprova o resultado. |
 | 9 | **Comparar dois arquivos**: segundo CSV (período anterior) dentro do painel, números com variação %, gráfico por dia alinhado pelo dia do período e canais lado a lado; entra na imagem e no PDF. | Usuário compara dois arquivos e aprova o resultado. |
-| 10 | **Qualquer planilha**: leitura de `.xlsx`, perfil das colunas, plano por regras e painel geral que abre sozinho (`docs/plano-generico.md`, partes 1 a 4 e 6). | Usuário solta planilhas de assuntos diferentes e entende o painel sem mexer em nada. |
-| 11 | **IA opcional** (`docs/plano-generico.md`, parte 5). | Usuário testa com a própria chave. |
+| 10 | **Qualquer planilha**: leitura de `.xlsx`, perfil das colunas, plano por regras e painel geral que abre sozinho. | Usuário solta planilhas de assuntos diferentes e entende o painel sem mexer em nada. |
+| 11 | **IA opcional** (Claude, da Anthropic): em "Ajustar", com a chave da própria pessoa, só na memória da página. Envia só o resumo das colunas e recebe um plano, que passa pela mesma validação das regras. | Usuário testa com a própria chave. |
 
 > **Nota sobre o Pages:** o repositório é **público** e o Pages está ligado. Tudo que for enviado ao GitHub fica visível para qualquer pessoa.
 
