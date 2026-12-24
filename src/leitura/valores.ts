@@ -14,7 +14,7 @@ export function detectDecimal(cells: Iterable<string>): Decimal | null {
   let comma = false;
   for (const cell of cells) {
     // Só vota quem é número de ponta a ponta: "Coca 1.5L" não diz nada sobre as quantidades.
-    const digits = cell.replace(/\s|%$/g, "").replace(/^[-+]?(R\$)?/i, "");
+    const digits = cell.replace(/\s|%$/g, "").replace(/^[-+]?(R\$)?[-+]?/i, "");
     if (!/^[\d.,]+$/.test(digits)) continue;
     dot ||= DOT_DECIMAL.test(digits);
     comma ||= COMMA_DECIMAL.test(digits);
@@ -22,7 +22,7 @@ export function detectDecimal(cells: Iterable<string>): Decimal | null {
   return dot === comma ? null : dot ? "." : ",";
 }
 
-const NUMBER = /^([-+])?(?:R\$)?(\d[\d.,]*)$/i;
+const NUMBER = /^([-+])?(?:R\$)?([-+])?(\d[\d.,]*)$/i; // "-R$ 5" ou "R$ -5"
 
 // "1.249,90" e "1249.90" viram 1249.9. Devolve null se não for número.
 // shortcut: "1.249" vira 1249 (milhar BR), nunca 1,249. Dinheiro costuma ter 2 casas; revisar se aparecer coluna com 3 casas.
@@ -32,8 +32,8 @@ export function parseNumberBR(
   decimal: Decimal | null = null,
 ): number | null {
   const match = NUMBER.exec(raw.replace(/\s/g, ""));
-  if (!match) return null;
-  const digits = match[2];
+  if (!match || (match[1] && match[2])) return null;
+  const digits = match[3];
   const lastDot = digits.lastIndexOf(".");
   const lastComma = digits.lastIndexOf(",");
   let normalized: string;
@@ -55,7 +55,7 @@ export function parseNumberBR(
   }
   const value = Number(normalized);
   if (!Number.isFinite(value)) return null;
-  return match[1] === "-" ? -value : value;
+  return (match[1] ?? match[2]) === "-" ? -value : value;
 }
 
 const TIME = String.raw`(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?`;

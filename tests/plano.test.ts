@@ -130,6 +130,8 @@ describe("planilhas de assuntos variados: o painel acerta sozinho", () => {
 
 describe("perfil de uma coluna", () => {
   it.each([
+    ["pedido", ["PED-001", "PED-002", "PED-001"], "text"], // código com letras
+    ["status_pedido", ["pago", "aberto", "pago"], "category"],
     ["CEP", ["50000", "50010", "50020"], "text"],
     ["referencia", ["001", "002", "001"], "text"], // zero à esquerda: código
     ["loja", ["001", "002", "001"], "category"],

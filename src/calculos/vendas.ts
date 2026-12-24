@@ -172,25 +172,20 @@ export function matchingValues(
   return values.filter((value) => GUESS[kind].test(normalizeName(value)));
 }
 
-// Para o painel geral: tira as linhas canceladas e diz quantas eram e quanto valiam.
+// Para o painel geral: separa as linhas canceladas (devolve a posição delas) das que contam.
 export function withoutCancelled(
   rows: string[][],
   status: number,
-  value: number,
   cancelled: string[],
-): { rows: string[][]; lines: number; value: number } {
+): { kept: string[][]; removed: number[] } {
   const names = new Set(cancelled.map(normalizeName).filter(Boolean));
-  let cents = 0;
-  const kept = rows.filter((row) => {
+  const removed: number[] = [];
+  const kept = rows.filter((row, i) => {
     if (!names.has(normalizeName(cell(row, status)))) return true;
-    cents += Math.round((parseNumberBR(cell(row, value)) ?? 0) * 100);
+    removed.push(i);
     return false;
   });
-  return {
-    rows: kept,
-    lines: rows.length - kept.length,
-    value: toReais(cents),
-  };
+  return { kept, removed };
 }
 
 // Só as linhas entre os dois dias (aaaa-mm-dd, inclusive). Texto vazio = sem limite.

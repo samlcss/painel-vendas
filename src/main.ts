@@ -68,14 +68,15 @@ function dropCancelled(
   const cancelled =
     loadCancelled(headerSignature(result.header)) ??
     matchingValues(distinctValues(result.rows, status), "cancelled");
-  const kept = withoutCancelled(result.rows, status, value, cancelled);
-  const lines = kept.lines.toLocaleString("pt-BR");
+  const { kept, removed } = withoutCancelled(result.rows, status, cancelled);
+  if (removed.length === 0) return { rows: kept, warning: "" };
+  // O perfil já sabe o separador decimal do arquivo: "1.249" pode ser 1,249.
+  const { numbers } = profileColumns(result.header, result.rows)[value];
+  const total = removed.reduce((sum, row) => sum + (numbers?.[row] ?? 0), 0);
+  const lines = removed.length.toLocaleString("pt-BR");
   return {
-    rows: kept.rows,
-    warning:
-      kept.lines === 0
-        ? ""
-        : `Linhas canceladas fora do painel: ${lines} (${money(kept.value)}).`,
+    rows: kept,
+    warning: `Linhas canceladas fora do painel: ${lines} (${money(total)}).`,
   };
 }
 
@@ -85,7 +86,10 @@ function showPanel(
   overrides: ReadonlyMap<number, Role> = new Map(),
   changed?: number, // coluna que a pessoa acabou de mudar em "Ajustar"
 ): void {
-  const suggested = suggestMapping(result.header);
+  // As colunas confirmadas no painel de vendas valem aqui também: os totais precisam bater.
+  const suggested =
+    loadMapping(headerSignature(result.header), result.header.length) ??
+    suggestMapping(result.header);
   const looksLikeSales =
     suggested.date !== null &&
     suggested.value !== null &&

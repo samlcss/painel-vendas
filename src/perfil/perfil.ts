@@ -187,9 +187,12 @@ const mostly = (cells: string[], test: (cell: string) => boolean) => {
 };
 
 function isCode(tokens: string[], name: string, filled: string[]): boolean {
+  const named =
+    tokens.some((t) => WORDS.code.test(t)) || WORDS.codeStart.test(name);
+  // "PED-001" tem número e não tem espaço. "status_pedido" com "pago" e "aberto" não é código.
+  if (named && mostly(filled, (cell) => /^\S*\d\S*$/.test(cell))) return true;
   if (!mostly(filled, (cell) => /^[\d.,\-/() ]+$/.test(cell))) return false;
-  if (tokens.some((t) => WORDS.code.test(t)) || WORDS.codeStart.test(name))
-    return true;
+  if (named) return true;
   if (!filled.every((cell) => /^\d+$/.test(cell))) return false;
   if (filled.some((cell) => /^0\d+$/.test(cell))) return true; // 00123
   // "nota" de aluno vai até 100; acima disso é nota fiscal.

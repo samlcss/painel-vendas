@@ -3,7 +3,7 @@
 Solte uma planilha (`.xlsx` ou `.csv`) de qualquer assunto e veja um painel com números, destaques e gráficos.
 Tudo roda no navegador: **os dados nunca saem do seu computador**.
 
-> Etapas **0 a 9** concluídas (ver `CLAUDE.md`, seção 8). Em revisão: **10 — Qualquer planilha**. Falta a IA opcional.
+> Etapas **0 a 10** concluídas (ver `CLAUDE.md`, seção 8). Última: **10 — Qualquer planilha**. Próxima: IA opcional.
 
 ## Como rodar
 

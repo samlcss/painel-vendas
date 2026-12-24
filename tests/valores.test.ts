@@ -17,6 +17,8 @@ describe("parseNumberBR", () => {
     ["1.249", 1249], // milhar brasileiro (limite documentado em valores.ts)
     ["-1.249,90", -1249.9],
     ["R$ 1.249,90", 1249.9],
+    ["-R$ 5,00", -5],
+    ["R$ -5,00", -5],
     [" 10,00 ", 10],
   ])("%s → %s", (text, expected) => {
     expect(parseNumberBR(text)).toBe(expected);
@@ -28,6 +30,7 @@ describe("parseNumberBR", () => {
     "1,2,3",
     "1.249,90,1",
     "--5",
+    "-R$ -5",
     "1e5",
     "10 reais",
     "cancelado",

@@ -221,6 +221,39 @@ test("vendas canceladas ficam fora também do painel geral, com aviso", async ({
   await expect(card(page, "Valor total")).toHaveText(/^R\$\s1\.400,00$/);
 });
 
+test("aviso de canceladas respeita o ponto decimal do arquivo", async ({
+  page,
+}) => {
+  const csv = [
+    "data,canal,status,valor",
+    "2026-12-05,LOJA,ok,0.5",
+    "2026-12-06,SITE,ok,10.25",
+    "2026-12-07,LOJA,cancelado,1.249",
+  ].join("\r\n");
+  await drop(page, csv, "vendas.csv");
+  await expect(page.locator("#dashboard")).toContainText(
+    /fora do painel: 1 \(R\$\s1,25\)\./,
+  );
+});
+
+test("coluna de status trocada no painel de vendas vale no geral", async ({
+  page,
+}) => {
+  const csv = [
+    "data;canal;status;valor",
+    "05/12/2026;LOJA;ok;100,00",
+    "06/12/2026;SITE;cancelado;50,00",
+  ].join("\r\n");
+  await drop(page, csv, "vendas.csv");
+  await expect(card(page, "Valor total")).toHaveText(/^R\$\s100,00$/);
+  await openSales(page);
+  await page.locator("#map-status").selectOption({ label: "(não tem)" });
+  await page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
+  await expect(card(page, "Faturamento")).toHaveText(/^R\$\s150,00$/);
+  await page.getByRole("button", { name: "Voltar ao painel geral" }).click();
+  await expect(card(page, "Valor total")).toHaveText(/^R\$\s150,00$/);
+});
+
 test("baixar imagem funciona no painel geral", async ({ page }) => {
   await dropSheet(page, { Dados: sampleSheets().varejo });
   const [download] = await Promise.all([
