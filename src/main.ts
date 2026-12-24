@@ -1,3 +1,8 @@
+import {
+  distinctValues,
+  matchingValues,
+  withoutCancelled,
+} from "./calculos/vendas.ts";
 import { labels } from "./config.ts";
 import { byId } from "./dom.ts";
 import "./estilo.css";
@@ -10,6 +15,8 @@ import { suggestMapping } from "./mapeamento/sugerir.ts";
 import { showMapping } from "./mapeamento/tela.ts";
 import { renderAdjust } from "./painel/ajustar.ts";
 import { showGeneric } from "./painel/generico.ts";
+import { money } from "./painel/graficos.ts";
+import { loadCancelled } from "./painel/opcoes.ts";
 import { hideDashboard } from "./painel/pecas.ts";
 import { showDashboard } from "./painel/tela.ts";
 import { profileColumns, type Role } from "./perfil/perfil.ts";
@@ -51,18 +58,42 @@ function openSales(result: ReadResult, suggested: Mapping): void {
   else askMapping(result, suggested);
 }
 
+// Venda cancelada não é venda: os dois painéis precisam mostrar o mesmo total.
+function dropCancelled(
+  result: ReadResult,
+  { status, value }: Mapping,
+): { rows: string[][]; warning: string } {
+  if (status === null || value === null)
+    return { rows: result.rows, warning: "" };
+  const cancelled =
+    loadCancelled(headerSignature(result.header)) ??
+    matchingValues(distinctValues(result.rows, status), "cancelled");
+  const kept = withoutCancelled(result.rows, status, value, cancelled);
+  const lines = kept.lines.toLocaleString("pt-BR");
+  return {
+    rows: kept.rows,
+    warning:
+      kept.lines === 0
+        ? ""
+        : `Linhas canceladas fora do painel: ${lines} (${money(kept.value)}).`,
+  };
+}
+
 // --- Painel geral: abre sozinho, sem perguntas ---
 function showPanel(
   result: ReadResult,
   overrides: ReadonlyMap<number, Role> = new Map(),
   changed?: number, // coluna que a pessoa acabou de mudar em "Ajustar"
 ): void {
-  const columns = profileColumns(result.header, result.rows, overrides);
   const suggested = suggestMapping(result.header);
   const looksLikeSales =
     suggested.date !== null &&
     suggested.value !== null &&
     suggested.channel !== null;
+  const { rows, warning } = looksLikeSales
+    ? dropCancelled(result, suggested)
+    : { rows: result.rows, warning: "" };
+  const columns = profileColumns(result.header, rows, overrides);
   renderAdjust(
     result,
     columns,
@@ -75,7 +106,13 @@ function showPanel(
     changed !== undefined,
   );
   const plan = validatePlan(planByRules(columns), columns);
-  showGeneric(result, columns, plan, changed === undefined);
+  showGeneric(
+    { ...result, rows },
+    columns,
+    plan,
+    warning,
+    changed === undefined,
+  );
   if (changed !== undefined) byId(`role-${changed}`).focus();
 }
 

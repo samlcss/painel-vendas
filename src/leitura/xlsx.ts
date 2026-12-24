@@ -28,7 +28,10 @@ export function cellText(cell: Cell): string {
   if (typeof cell === "number") {
     const clean = Number(cell.toPrecision(15)); // 0.1 + 0.2 do Excel vira 0,3
     const text = String(clean);
-    return (text.includes("e") ? clean.toFixed(10) : text).replace(".", ",");
+    // Três casas ganham um zero: "1,249" num arquivo com ponto decimal seria lido como mil.
+    return (text.includes("e") ? clean.toFixed(10) : text)
+      .replace(".", ",")
+      .replace(/,\d{3}$/, "$&0");
   }
   if (typeof cell === "boolean") return cell ? "Sim" : "Não";
   if (cell instanceof Date) {

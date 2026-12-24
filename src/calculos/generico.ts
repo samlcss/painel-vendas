@@ -1,4 +1,4 @@
-import { type Column, groupKey, timeOrder } from "../perfil/perfil.ts";
+import { type Column, groupKey, isBlank, timeOrder } from "../perfil/perfil.ts";
 import type { ChartSpec, Metric } from "../plano/plano.ts";
 
 // Funções puras para qualquer planilha. O painel de vendas tem as suas em vendas.ts (com centavos,
@@ -90,6 +90,7 @@ export function groupRows(
       key = label;
     } else {
       label = (rows[row][by] ?? "").trim();
+      if (isBlank(label)) label = "";
       const known = keys.get(label);
       key = known ?? groupKey(label);
       if (known === undefined) keys.set(label, key);

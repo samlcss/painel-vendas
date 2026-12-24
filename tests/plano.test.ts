@@ -68,7 +68,7 @@ describe("planilhas de assuntos variados: o painel acerta sozinho", () => {
       "avg", // nota_cliente
     ]);
     expect(columns.filter((c) => c.money).map((c) => c.index)).toEqual([5, 7]);
-    expect(cards).toEqual(["sum:7", "sum:4", "avg:5", "count"]);
+    expect(cards).toEqual(["sum:7", "sum:4", "avg:13", "count"]);
     expect(charts).toEqual([
       "line data sum:7",
       "bar produto sum:7",
@@ -131,7 +131,15 @@ describe("planilhas de assuntos variados: o painel acerta sozinho", () => {
 describe("perfil de uma coluna", () => {
   it.each([
     ["CEP", ["50000", "50010", "50020"], "text"],
-    ["loja", ["001", "002", "001"], "text"], // zero à esquerda: código
+    ["referencia", ["001", "002", "001"], "text"], // zero à esquerda: código
+    ["loja", ["001", "002", "001"], "category"],
+    ["filial", ["1", "2", "3"], "category"],
+    ["semana", ["1", "2", "53"], "category"],
+    ["dia", ["5", "6", "31"], "category"],
+    ["dias", ["5", "6", "31"], "sum"], // plural: é quantidade
+    ["trimestre", ["1", "2"], "category"],
+    ["hora_extra", ["2", "3"], "sum"],
+    ["latitude", ["-8,05", "-9,1"], "text"],
     ["linha", ["1", "2", "3", "4"], "text"], // só conta as linhas
     ["nota fiscal", ["123", "456"], "text"],
     ["nota", ["10234", "10999"], "text"], // nota fiscal, não nota de prova
@@ -169,6 +177,29 @@ describe("perfil de uma coluna", () => {
       ],
     );
     expect(columns[1].numbers).toEqual([1.249, 2.5]);
+  });
+
+  it("texto com número (Coca 1.5L) não muda a leitura das outras colunas", () => {
+    const csv = profileColumns(
+      ["produto", "quantidade"],
+      [
+        ["Coca 1.5L", "1.249"],
+        ["Suco", "2.500"],
+      ],
+    );
+    expect(csv[1].numbers).toEqual([1249, 2500]);
+  });
+
+  it(".xlsx: peso com 3 casas não vira mil, mesmo com texto em ponto decimal", async () => {
+    const file = toXlsx({
+      A: [
+        ["codigo_txt", "produto", "peso"],
+        ["1.5", "Coca 1.5L", 1.249],
+        ["2.5", "Suco", 2.375],
+      ],
+    });
+    const { header, rows } = await readXlsx("a.xlsx", file);
+    expect(profileColumns(header, rows)[2].numbers).toEqual([1.249, 2.375]);
   });
 
   it("a correção da pessoa vale mais que o palpite", () => {
@@ -232,6 +263,17 @@ describe("cálculos genéricos", () => {
       { label: "B", value: 5, count: 1 },
       { label: BLANK, value: 1, count: 1 },
       { label: "A", value: 0.3, count: 2 },
+    ]);
+  });
+
+  it("traço e erro do Excel caem em (em branco)", () => {
+    const rows = [["-"], ["#N/D"], [""], ["A"]];
+    const cols = profileColumns(["grupo"], rows, new Map([[0, "category"]]));
+    const count: Metric = { kind: "count", column: null };
+    const spec = { kind: "bar", by: 0, metric: count } as const;
+    expect(groupRows(spec, cols, rows, [0, 1, 2, 3]).groups).toEqual([
+      { label: BLANK, value: 3, count: 3 },
+      { label: "A", value: 1, count: 1 },
     ]);
   });
 

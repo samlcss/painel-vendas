@@ -24,6 +24,8 @@ function weight(column: Column): number {
   const grade = /^(nota|media)(_final|_geral|_\d+)?$/.test(name);
   return (
     (grade ? 10 : 0) +
+    // Nota de cliente diz mais que preço médio.
+    (tokens.some((t) => ["nota", "avaliacao", "score"].includes(t)) ? 5 : 0) +
     (column.role === "sum" ? 8 : 0) +
     (column.money ? 4 : 0) +
     (tokens.some((t) => ["total", "final", "media", "liquido"].includes(t))

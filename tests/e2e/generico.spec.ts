@@ -195,6 +195,32 @@ test("o painel de vendas só é oferecido para planilha de vendas, e dá para vo
   await expect(card(page, "Valor total")).toHaveText(/^R\$\s15,00$/);
 });
 
+// À mão: 100 + 50 + 250 = 400. O cancelado (1.000) fica fora, como no painel de vendas.
+test("vendas canceladas ficam fora também do painel geral, com aviso", async ({
+  page,
+}) => {
+  const csv = [
+    "data;pedido;canal;status;valor",
+    "05/12/2026;1;LOJA;faturado;100,00",
+    "05/12/2026;1;LOJA;faturado;50,00",
+    "06/12/2026;2;REVENDA;faturado;250,00",
+    "07/12/2026;3;LOJA;cancelado;1.000,00",
+  ].join("\r\n");
+  await drop(page, csv, "vendas.csv");
+  await expect(card(page, "Valor total")).toHaveText(/^R\$\s400,00$/);
+  await expect(page.locator("#dashboard")).toContainText(
+    /Linhas canceladas fora do painel: 1 \(R\$\s1\.000,00\)\./,
+  );
+  await openSales(page);
+  await page.getByRole("button", { name: "Confirmar e ver o resumo" }).click();
+  await expect(card(page, "Faturamento")).toHaveText(/^R\$\s400,00$/);
+
+  // Quem muda a escolha no painel de vendas vê o mesmo total ao voltar.
+  await page.getByLabel("cancelado", { exact: true }).uncheck();
+  await page.getByRole("button", { name: "Voltar ao painel geral" }).click();
+  await expect(card(page, "Valor total")).toHaveText(/^R\$\s1\.400,00$/);
+});
+
 test("baixar imagem funciona no painel geral", async ({ page }) => {
   await dropSheet(page, { Dados: sampleSheets().varejo });
   const [download] = await Promise.all([

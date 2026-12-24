@@ -172,7 +172,7 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 
 | # | Etapa | Pronto quando |
 |---|---|---|
-| 0 | **Base**: Vite + TS, Vitest, Playwright, lint, `config.ts`, gerador de amostras, deploy no GitHub Pages por GitHub Action. | Os testes e o build rodam na Action. O deploy no Pages fica pronto, mas só liga quando o repositório for público (ver nota abaixo). |
+| 0 | **Base**: Vite + TS, Vitest, Playwright, lint, `config.ts`, gerador de amostras, deploy no GitHub Pages por GitHub Action. | Os testes e o build rodam na Action. O deploy no Pages funciona (ver nota abaixo). |
 | 1 | **Leitura segura**: caixa de soltar, validações, codificação, separador, números e datas BR, linhas de lixo, Web Worker, resumo da leitura. | Todos os arquivos da seção 7 dão o resultado esperado em testes automáticos. |
 | 2 | **Mapeamento de colunas**: tela, sugestão automática, memória no `localStorage`. | `outros_nomes.csv` abre certo depois de mapear, e da segunda vez abre direto. |
 | 3 | **Cálculos**: funções puras de agregação (por dia, por canal, locações, cancelados fora, pedidos distintos). | Testes com números conferidos à mão. |
@@ -185,7 +185,7 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 | 10 | **Qualquer planilha**: leitura de `.xlsx`, perfil das colunas, plano por regras e painel geral que abre sozinho (`docs/plano-generico.md`, partes 1 a 4 e 6). | Usuário solta planilhas de assuntos diferentes e entende o painel sem mexer em nada. |
 | 11 | **IA opcional** (`docs/plano-generico.md`, parte 5). | Usuário testa com a própria chave. |
 
-> **Nota sobre o Pages:** o repositório começa **privado**. No plano grátis do GitHub, o Pages só funciona em repositório público. Enquanto for privado, o usuário testa localmente (`npm run dev`). Quando o usuário tornar o repositório público, o deploy passa a valer.
+> **Nota sobre o Pages:** o repositório é **público** e o Pages está ligado. Tudo que for enviado ao GitHub fica visível para qualquer pessoa.
 
 ---
 

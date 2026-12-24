@@ -13,7 +13,9 @@ export function detectDecimal(cells: Iterable<string>): Decimal | null {
   let dot = false;
   let comma = false;
   for (const cell of cells) {
-    const digits = cell.replace(/[^\d.,]/g, "");
+    // Só vota quem é número de ponta a ponta: "Coca 1.5L" não diz nada sobre as quantidades.
+    const digits = cell.replace(/\s|%$/g, "").replace(/^[-+]?(R\$)?/i, "");
+    if (!/^[\d.,]+$/.test(digits)) continue;
     dot ||= DOT_DECIMAL.test(digits);
     comma ||= COMMA_DECIMAL.test(digits);
   }

@@ -32,11 +32,11 @@ const FEW = 30; // até aqui é categoria mesmo sem repetir (ex.: 12 meses)
 const LONG_TEXT = 60;
 
 // Traço e erros do Excel (#N/D, #DIV/0!) contam como célula vazia.
-const isBlank = (cell: string) =>
+export const isBlank = (cell: string) =>
   cell === "" || /^(?:-|#N\/[AD]|#[A-Z]+(?:\/0)?[!?])$/i.test(cell);
 
 const WORDS = {
-  code: /^(id|cod|codigo|cpf|cnpj|cep|rg|telefone|fone|celular|whatsapp|pedido|matricula|ean|sku|nf|nfe|protocolo|chave|ddd)$/,
+  code: /^(id|cod|codigo|cpf|cnpj|cep|rg|telefone|fone|celular|whatsapp|pedido|matricula|ean|sku|nf|nfe|protocolo|chave|ddd|latitude|longitude|lat|lng)$/,
   codeStart:
     /^(num|numero|nro|nr|n|nota)_(fiscal|nota|pedido|nf|nfe|serie|documento)/,
   average:
@@ -44,7 +44,12 @@ const WORDS = {
   money:
     /^(valor|valores|vlr|vl|preco|receita|receitas|faturamento|custo|custos|despesa|despesas|gasto|gastos|salario|salarios|lucro|pagamento|mensalidade|comissao)$/,
   notMoney: /^(pct|percentual|perc|percent|porcentagem|taxa|qtd|quantidade)$/,
-  period: /^(ano|mes)$/,
+  // Só como primeira palavra e no singular: "dia" é um dia; "dias" é uma quantidade.
+  period:
+    /^(ano|semestre|trimestre|bimestre|mes|quinzena|semana|dia|hora)(?!_(extra|trabalhad))(_|$)/,
+  // Número que dá nome a um grupo: loja 1, loja 2.
+  group:
+    /^(loja|filial|turma|setor|equipe|regiao|zona|departamento|sala|lote|parcela)(_|$)/,
 };
 
 const PRETTY: Record<string, string> = {
@@ -182,7 +187,7 @@ const mostly = (cells: string[], test: (cell: string) => boolean) => {
 };
 
 function isCode(tokens: string[], name: string, filled: string[]): boolean {
-  if (!mostly(filled, (cell) => /^[\d.\-/() ]+$/.test(cell))) return false;
+  if (!mostly(filled, (cell) => /^[\d.,\-/() ]+$/.test(cell))) return false;
   if (tokens.some((t) => WORDS.code.test(t)) || WORDS.codeStart.test(name))
     return true;
   if (!filled.every((cell) => /^\d+$/.test(cell))) return false;
@@ -203,14 +208,16 @@ function guessRole(name: string, scanned: Scan): Pick<Column, "role" | "code"> {
   const as = (role: Role, code = false) => ({ role, code });
   if (filled.length === 0) return as("text");
   if (mostly(filled, (cell) => scanned.day(cell) !== "")) return as("date");
-  const period = tokens.some((t) => WORDS.period.test(t));
   const isPeriod = (cell: string) => {
     const n = Number(cell);
     return (
-      Number.isInteger(n) && ((n >= 1 && n <= 12) || (n >= 1900 && n < 2101))
+      Number.isInteger(n) && ((n >= 0 && n <= 53) || (n >= 1900 && n < 2101))
     );
   };
-  if (period && filled.every(isPeriod)) return as("category");
+  if (WORDS.period.test(name) && filled.every(isPeriod)) return as("category");
+  const repeats = distinct.size <= FEW || distinct.size <= filled.length / 2;
+  if (WORDS.group.test(name) && filled.every((cell) => /^\d+$/.test(cell)))
+    return as(repeats ? "category" : "text", !repeats);
   if (isCode(tokens, name, filled)) return as("text", true);
   if (mostly(filled, (cell) => scanned.number(cell) !== null)) {
     const total = tokens.includes("total");
@@ -222,7 +229,6 @@ function guessRole(name: string, scanned: Scan): Pick<Column, "role" | "code"> {
   const long =
     filled.reduce((sum, cell) => sum + cell.length, 0) / filled.length >
     LONG_TEXT;
-  const repeats = distinct.size <= FEW || distinct.size <= filled.length / 2;
   return as(repeats && !long ? "category" : "text");
 }
 
@@ -270,7 +276,7 @@ export function profileColumns(
         ([...distinct].every(
           (v) => timeOrder(v) !== null && !/^\d+$/.test(v),
         ) ||
-          (tokens.some((t) => WORDS.period.test(t)) &&
+          (WORDS.period.test(names[index]) &&
             [...distinct].every((v) => timeOrder(v) !== null))),
       code: guess.code,
     };

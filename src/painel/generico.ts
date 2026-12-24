@@ -59,6 +59,7 @@ export function showGeneric(
   result: ReadResult,
   columns: Column[],
   plan: DashboardPlan,
+  warning: string, // o que ficou fora das contas ("" se nada)
   focus: boolean, // ao abrir o arquivo; numa mudança em "Ajustar" o foco fica onde está
 ): void {
   hideDashboard();
@@ -315,10 +316,15 @@ export function showGeneric(
   }
 
   const unreadable = columns.filter((column) => column.unreadable > 0);
-  note.hidden = unreadable.length === 0;
-  note.textContent = `Não consegui ler algumas células, e elas ficaram fora das contas: ${unreadable
-    .map((column) => `${column.name} (${count(column.unreadable)})`)
-    .join(", ")}.`;
+  const notes = warning === "" ? [] : [warning];
+  if (unreadable.length > 0)
+    notes.push(
+      `Não consegui ler algumas células, e elas ficaram fora das contas: ${unreadable
+        .map((column) => `${column.name} (${count(column.unreadable)})`)
+        .join(", ")}.`,
+    );
+  note.hidden = notes.length === 0;
+  note.textContent = notes.join(" ");
 
   from.addEventListener("change", render);
   to.addEventListener("change", render);

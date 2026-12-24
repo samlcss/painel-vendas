@@ -23,7 +23,7 @@ describe("readXlsx", () => {
     const result = await readXlsx("a.xlsx", file);
     expect(result.header).toEqual(["data", "peso", "ok", "item"]);
     expect(result.rows).toEqual([
-      ["2026-12-05", "1,249", "Sim", "Pão & <b>"],
+      ["2026-12-05", "1,2490", "Sim", "Pão & <b>"],
       ["2026-12-06 14:30:00", "1249", "Não", ""],
     ]);
     expect(result.rows.map((row) => parseNumberBR(row[1]))).toEqual([
@@ -112,6 +112,8 @@ describe("separador decimal da coluna", () => {
     [["1.249", "2.500"], null],
     [["1,5", "1.5"], null],
     [["10", "abc"], null],
+    [["Coca 1.5L", "1.249"], null], // texto não vota
+    [["R$ 10.50", "-3.5%"], "."],
   ] as const)("%j → %s", (cells, expected) => {
     expect(detectDecimal(cells)).toBe(expected);
   });
