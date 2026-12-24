@@ -64,8 +64,10 @@
         id="drop-zone"
         class="mt-8 flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-muted bg-surface p-10 text-center transition-colors motion-reduce:transition-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary data-dragging:border-primary data-dragging:bg-tint"
       >
-        <span class="pointer-events-none text-lg font-medium">Arraste sua planilha até aqui</span>
-        <span class="pointer-events-none text-sm text-muted">
+        <span class="when-start pointer-events-none text-lg font-medium">Arraste sua planilha até aqui</span>
+        <span id="file-name" class="when-file pointer-events-none min-w-0 truncate font-medium"></span>
+        <span class="when-file pointer-events-none shrink-0 text-sm font-medium text-primary">Trocar planilha</span>
+        <span class="when-start pointer-events-none text-sm text-muted">
           ou clique para escolher (.xlsx ou .csv, até 30&nbsp;MB)
         </span>
         <input id="file-input" type="file" class="sr-only" />

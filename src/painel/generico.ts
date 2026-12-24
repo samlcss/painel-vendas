@@ -33,6 +33,7 @@ function metricLabel(metric: Metric, columns: Column[]): string {
   if (metric.kind === "avg")
     return /^média/i.test(name) ? name : `Média de ${inSentence(name)}`;
   if (/^(valor|quantidade)$/i.test(name)) return `${name} total`;
+  if (/^valor\s/i.test(name)) return name; // "Valor cobrado" já se entende
   return /\btotal\b/i.test(name) ? name : `Total de ${inSentence(name)}`;
 }
 
@@ -52,6 +53,15 @@ function chartTitle(spec: ChartSpec, columns: Column[]): string {
         : "dia"
       : inSentence(columns[spec.by].name);
   return `${metricLabel(spec.metric, columns)} por ${by}`;
+}
+
+// Filas de três gráficos sem deixar buraco: a sobra vira filas de dois (7 = 3 + 2 + 2).
+function chartSpan(i: number, total: number): string {
+  if (total === 1) return "md:col-span-2 lg:col-span-6";
+  const pairs = total % 3 === 0 ? 0 : total % 3 === 2 ? 2 : Math.min(4, total);
+  const wide = i >= total - pairs ? "lg:col-span-3" : "lg:col-span-2";
+  const lastAlone = i === total - 1 && total % 2 === 1;
+  return lastAlone ? `md:max-lg:col-span-2 ${wide}` : wide;
 }
 
 // Painel de qualquer planilha: desenha o plano, sem saber quem o decidiu.
@@ -75,19 +85,23 @@ export function showGeneric(
     const { box, value } = stat(
       label,
       i === 0
-        ? "mt-1 break-words text-3xl font-semibold tracking-tight text-primary sm:text-4xl"
+        ? "mt-1 break-words text-3xl font-semibold tracking-tight"
         : "mt-1 break-words text-2xl font-semibold",
     );
+    // O número principal em destaque; os outros dividem o resto da fila.
+    box.className =
+      i === 0
+        ? "min-w-0 grow-[2] basis-72 rounded-2xl bg-primary p-5 text-surface [print-color-adjust:exact]"
+        : "flex min-w-0 grow basis-36 flex-col justify-between rounded-2xl border border-border bg-surface p-5";
+    if (i === 0)
+      box.children[0].classList.replace("text-muted", "text-surface");
     return { metric, label, box, value, format: formatter(metric, columns) };
   });
-  const numbers = el("div", "flex flex-wrap items-end gap-x-10 gap-y-4");
+  const numbers = el("div", "flex flex-wrap gap-4");
   numbers.append(...cards.map((card) => card.box));
-  const periodText = el("p", "mt-4 text-sm text-muted");
-  const highlights = el("ul", "mt-4 grid gap-1");
-  highlights.setAttribute("aria-label", "Destaques");
-  const note = el("p", "mt-4 text-sm text-muted");
-  const hero = el("div", "rounded-2xl border border-border bg-surface p-6");
-  hero.append(numbers, periodText, highlights, note);
+  const periodText = el("p", "text-sm text-muted");
+  const note = el("p", "mt-3 text-sm text-muted");
+  let sentences: string[] = []; // os destaques em frases, para a imagem exportada
 
   // --- Período: só quando o gráfico principal é por data ---
   const line = plan.charts.find((spec) => spec.kind === "line");
@@ -109,7 +123,7 @@ export function showGeneric(
   periodError.hidden = true;
   const period = el(
     "fieldset",
-    "no-print mt-6 flex flex-wrap items-center gap-4 rounded-2xl bg-tint p-5",
+    "no-print flex flex-wrap items-center gap-x-3 gap-y-2 text-sm",
   );
   period.append(
     el("legend", "sr-only", "Período"),
@@ -117,9 +131,17 @@ export function showGeneric(
     toLabel,
     periodError,
   );
-  period.hidden = !days;
+  const periodRow = el(
+    "div",
+    "mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2",
+  );
+  periodRow.append(periodText, period);
+  periodRow.hidden = !days;
 
-  // --- Gráficos ---
+  // --- Gráficos: o do tempo em cima, ao lado dos destaques; os outros embaixo ---
+  const main = plan.charts.find(
+    (spec) => spec.kind === "line" || columns[spec.by].ordered,
+  );
   const charts = plan.charts.map((spec) => {
     const name = chartTitle(spec, columns);
     const expansion: { data: Expansion | null } = { data: null };
@@ -138,7 +160,9 @@ export function showGeneric(
     ];
     const table = dataTable(name, headers);
     parts.box.append(table.box);
-    if (spec.kind === "line") parts.box.classList.add("lg:col-span-2");
+    parts.box.classList.add("flex", "flex-col");
+    table.box.classList.add("mt-auto", "pt-3");
+    if (spec !== main) parts.area.classList.replace("h-72", "h-64");
     return {
       spec,
       name,
@@ -150,8 +174,31 @@ export function showGeneric(
       format: formatter(spec.metric, columns),
     };
   });
-  const grid = el("div", "mt-6 grid gap-6 lg:grid-cols-2");
-  grid.append(...charts.map((chart) => chart.box));
+  const highlights = el(
+    "ul",
+    main
+      ? "grid flex-1 content-around gap-4 sm:max-lg:grid-cols-3"
+      : "grid gap-4 sm:grid-cols-3",
+  );
+  highlights.setAttribute("aria-label", "Destaques");
+  const highlightsBox = el(
+    "div",
+    "flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-surface p-5",
+  );
+  highlightsBox.append(
+    el("h3", "text-lg font-semibold", "Destaques"),
+    highlights,
+  );
+  const mainBox = charts.find((chart) => chart.spec === main)?.box;
+  const top = el("div", "mt-4 grid gap-4 lg:grid-cols-3");
+  if (mainBox) top.append(mainBox);
+  top.append(highlightsBox);
+  const others = charts.filter((chart) => chart.spec !== main);
+  others.forEach(({ box }, i) => {
+    box.classList.add(...chartSpan(i, others.length).split(" "));
+  });
+  const grid = el("div", "mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-6");
+  grid.append(...others.map((chart) => chart.box));
 
   // --- Tabela com todas as colunas: nada da planilha fica escondido ---
   const all = dataTable(
@@ -161,7 +208,7 @@ export function showGeneric(
   );
   const allBox = el(
     "div",
-    "no-print mt-6 rounded-2xl border border-border bg-surface px-5 pb-5 pt-2",
+    "no-print mt-4 rounded-2xl border border-border bg-surface px-5 pb-5 pt-2",
   );
   allBox.append(all.box);
 
@@ -185,7 +232,7 @@ export function showGeneric(
           const canvas = area.querySelector("canvas");
           return canvas ? [{ title: name, canvas }] : [];
         }),
-        extraLines: [...highlights.children].map((li) => li.textContent ?? ""),
+        extraLines: sentences,
       },
       colors,
     );
@@ -197,7 +244,16 @@ export function showGeneric(
   pdf.addEventListener("click", () => window.print());
   exportBar.append(png, pdf);
 
-  root.replaceChildren(title, hero, period, grid, allBox, exportBar);
+  root.replaceChildren(
+    title,
+    periodRow,
+    numbers,
+    note,
+    top,
+    grid,
+    allBox,
+    exportBar,
+  );
   root.hidden = false; // antes de criar os gráficos: eles medem o tamanho da caixa
   const drawn = charts.map((chart) => {
     // Meses e anos ficam em pé, da esquerda para a direita; nomes ficam deitados, para caber.
@@ -216,13 +272,14 @@ export function showGeneric(
   });
   keepCharts(drawn.map((item) => item.chart));
 
-  // "Maior total por cidade: Recife (R$ 10,00)".
+  // Em frase (imagem e leitor de tela): "Maior total por cidade: Recife (R$ 10,00)".
+  // No quadro: "Maior por cidade", "Recife", "R$ 10,00 · 40% do total".
   function highlight(
     spec: ChartSpec,
     label: string,
     groups: Group[],
     format: (n: number) => string,
-  ): string | null {
+  ): { sentence: string; item: HTMLElement } | null {
     const named = groups.filter((group) => group.label !== BLANK);
     if (named.length < 2) return null;
     const best = named.reduce((a, b) => (b.value > a.value ? b : a));
@@ -230,7 +287,22 @@ export function showGeneric(
     const by = chartTitle(spec, columns).slice(label.length);
     const where = spec.kind === "line" ? dayText(best.label) : best.label;
     const what = label[0].toLowerCase() + label.slice(1);
-    return `Maior ${what}${by}: ${where} (${format(best.value)}).`;
+    const total = groups.reduce((sum, group) => sum + group.value, 0);
+    // Fatia do total só faz sentido em soma sem negativos.
+    const share =
+      spec.metric.kind !== "avg" && groups.every((group) => group.value >= 0)
+        ? ` · ${Math.round((best.value / total) * 100)}% do total`
+        : "";
+    const item = el("li", "min-w-0");
+    item.append(
+      el("p", "text-sm text-muted", `Maior${by}`),
+      el("p", "break-words text-xl font-semibold", where),
+      el("p", "text-sm", `${format(best.value)}${share}`),
+    );
+    return {
+      sentence: `Maior ${what}${by}: ${where} (${format(best.value)}).`,
+      item,
+    };
   }
 
   function render(): void {
@@ -266,7 +338,7 @@ export function showGeneric(
         ? "Nenhuma linha neste período."
         : `${dayText(inside[0])} a ${dayText(inside[inside.length - 1])}`;
 
-    const sentences: string[] = [];
+    const found: NonNullable<ReturnType<typeof highlight>>[] = [];
     for (const item of drawn) {
       const { spec, name, label, format, area, caption, headers } = item;
       const { groups, cut } = groupRows(spec, columns, rows, selected);
@@ -311,18 +383,26 @@ export function showGeneric(
         headers,
         rows: tableRows,
       };
-      const sentence = highlight(spec, label, groups, format);
-      if (sentence) sentences.push(sentence);
+      const best = highlight(spec, label, groups, format);
+      if (best) found.push(best);
       area.setAttribute(
         "aria-label",
-        [name, sentence ?? (groups.length === 0 ? "sem dados no período" : "")]
+        [
+          name,
+          best?.sentence ?? (groups.length === 0 ? "sem dados no período" : ""),
+        ]
           .filter(Boolean)
           .join(". "),
       );
     }
-    highlights.replaceChildren(
-      ...sentences.slice(0, HIGHLIGHTS).map((text) => el("li", "", text)),
-    );
+    const top3 = found.slice(0, HIGHLIGHTS);
+    sentences = top3.map(({ sentence }) => sentence);
+    highlights.replaceChildren(...top3.map(({ item }) => item));
+    highlightsBox.hidden = top3.length === 0;
+    const alone = !mainBox || highlightsBox.hidden;
+    highlightsBox.classList.toggle("lg:col-span-3", alone);
+    mainBox?.classList.toggle("lg:col-span-3", alone);
+    mainBox?.classList.toggle("lg:col-span-2", !alone);
     all.update(selected.map((row) => rows[row]));
   }
 

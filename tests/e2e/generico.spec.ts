@@ -58,11 +58,12 @@ test("soltou, abriu: números, destaques e gráficos, sem nenhuma pergunta", asy
   await expect(card(page, "Quantidade de linhas")).toHaveText("3");
   await expect(chartTitles(page)).toHaveText([
     "Valor total por dia",
+    "Destaques",
     "Valor total por cidade",
   ]);
   await expect(highlights(page)).toHaveText([
-    /^Maior valor total por dia: 05\/12\/2026 \(R\$\s100,00\)\.$/,
-    /^Maior valor total por cidade: Recife \(R\$\s150,00\)\.$/,
+    /^Maior por dia05\/12\/2026R\$\s100,00 · \d+% do total$/,
+    /^Maior por cidadeRecifeR\$\s150,00 · \d+% do total$/,
   ]);
   await expect(page.locator("#dashboard canvas")).toHaveCount(2);
   await expect(page.locator("#mapping")).toBeHidden();
@@ -149,7 +150,7 @@ test("só textos: conta as linhas de cada grupo", async ({ page }) => {
   await drop(page, "nome;turma\r\nAna;A\r\nBia;A\r\nCaio;B\r\n", "a.csv");
   await expect(card(page, "Quantidade de linhas")).toHaveText("3");
   await expect(highlights(page).last()).toHaveText(
-    "Maior quantidade de linhas por turma: A (2).",
+    /^Maior por turmaA2 · \d+% do total$/,
   );
 });
 
@@ -295,4 +296,13 @@ test("100 mil linhas e 14 colunas: o painel abre em menos de 3 s em CSV", async 
   const ms = Date.now() - started;
   console.log(`100 mil linhas em ${ms} ms`);
   expect(ms).toBeLessThan(3000);
+});
+
+test("depois de abrir, a caixa vira uma faixa com o nome do arquivo", async ({
+  page,
+}) => {
+  await drop(page, "cidade;valor\r\nRecife;10\r\nNatal;5", "minha.csv");
+  await expect(page.locator("#drop-zone")).toContainText("minha.csv");
+  await expect(page.getByText("Trocar planilha")).toBeVisible();
+  await expect(page.getByText("Arraste sua planilha até aqui")).toBeHidden();
 });

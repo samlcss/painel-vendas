@@ -18,6 +18,7 @@ export function mountDropZone(onResult: (result: ReadResult) => void): {
   const error = byId("error");
   const summary = byId("summary");
   const mapping = byId("mapping");
+  const fileName = byId("file-name");
 
   // Número da leitura mais recente: resultado, erro e progresso de uma leitura antiga são descartados.
   let current = 0;
@@ -30,6 +31,7 @@ export function mountDropZone(onResult: (result: ReadResult) => void): {
     summary.hidden = true;
     hideDashboard();
     mapping.hidden = true;
+    fileName.textContent = "";
     if (files.length !== 1) {
       status.hidden = true;
       error.textContent = "Solte um arquivo por vez.";
@@ -50,6 +52,9 @@ export function mountDropZone(onResult: (result: ReadResult) => void): {
       );
       if (isLatest()) {
         lastFile = files[0];
+        const tab =
+          (result.sheets ?? []).length > 1 ? ` · aba ${result.sheet}` : "";
+        fileName.textContent = `${result.fileName}${tab}`;
         onResult(result);
       }
     } catch (e) {

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const TIMED = /menos de 3 s/;
+const TIMED = /menos de 3 s|sem travar/;
 
 // Testa o site já construído (com a CSP), não o servidor de desenvolvimento.
 export default defineConfig({

@@ -22,6 +22,16 @@ const dayLabel = (iso: string) => iso.split("-").reverse().join("/"); // aaaa-mm
 const MAX_ALL_LABELS = 10;
 const axisMoney = (n: number) => n.toLocaleString("pt-BR");
 
+// Valor curto na ponta da barra: "R$ 112 mil". O valor exato fica no balão e na tabela.
+function shortValue(n: number, format: (n: number) => string): string {
+  if (Math.abs(n) < 1000) return format(n);
+  return n.toLocaleString("pt-BR", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+    ...(format === money && { style: "currency", currency: "BRL" }),
+  });
+}
+
 export interface Chart {
   // goal: linha tracejada da meta (valor igual em todo o eixo); null = sem meta.
   // format: como mostrar o valor (o padrão é em reais).
@@ -79,6 +89,7 @@ function themeOption(
               color: colors.accent,
               borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0],
             },
+            label: { color: colors.foreground, fontFamily: FONT },
           }
         : {
             itemStyle: { color: colors.accent },
@@ -115,7 +126,10 @@ function create(
   resize.observe(container);
   chart.setOption({
     animation: false,
-    grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+    // Deitado: à direita fica o espaço para o valor escrito na ponta da maior barra.
+    grid: horizontal
+      ? { left: 0, right: 76, top: 4, bottom: 4, containLabel: true }
+      : { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
     tooltip: {
       trigger: "axis",
       confine: true, // no celular o balão não pode sair da tela
@@ -134,11 +148,17 @@ function create(
       },
       {
         type: "value",
+        show: !horizontal, // o valor já está escrito em cada barra
         axisLabel: { formatter: axisMoney, hideOverlap: true },
       },
     ),
     series: [
-      { type: kind, symbol: "none" },
+      {
+        type: kind,
+        symbol: "none",
+        ...(kind === "bar" && { barMaxWidth: horizontal ? 26 : 56 }),
+        ...(horizontal && { label: { show: true, position: "right" } }),
+      },
       compare
         ? { type: kind, symbol: "none" }
         : {
@@ -203,7 +223,16 @@ function create(
         ...axes(horizontal, categoryAxis(categories), {}),
         series: [
           // Linha com um ponto só não aparece: nesse caso, mostra o ponto.
-          { data: values, symbol: values.length === 1 ? "circle" : "none" },
+          {
+            data: values,
+            symbol: values.length === 1 ? "circle" : "none",
+            ...(horizontal && {
+              label: {
+                formatter: ({ dataIndex }: { dataIndex: number }) =>
+                  shortValue(values[dataIndex], format),
+              },
+            }),
+          },
           { data: goal === null ? [] : categories.map(() => goal) },
         ],
       });

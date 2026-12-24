@@ -35,7 +35,7 @@ test("Baixar imagem: gera um PNG grande, com os três gráficos desenhados", asy
   // Assinatura de PNG e tamanho (largura 2400 = 1200 × 2) lidos do cabeçalho.
   expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
   expect(bytes.readUInt32BE(16)).toBe(2400);
-  expect(bytes.readUInt32BE(20)).toBeGreaterThan(2400); // mais alta que larga: tem 3 gráficos
+  expect(bytes.readUInt32BE(20)).toBeGreaterThan(2000); // cabe os 3 gráficos: só o primeiro daria uns 1.300
   expect(bytes.length).toBeGreaterThan(20_000); // não é uma imagem vazia
 });
 

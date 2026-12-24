@@ -116,7 +116,11 @@ export function mountThemeControls(initial: Theme): void {
     option.selected = name === theme.palette;
     select.append(option);
   }
-  const label = el("label", "text-sm text-muted", "Paleta");
+  const label = el(
+    "label",
+    "sr-only text-sm text-muted sm:not-sr-only",
+    "Paleta",
+  );
   label.htmlFor = select.id;
 
   const change = () => {
