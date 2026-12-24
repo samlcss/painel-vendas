@@ -20,6 +20,7 @@ import { money } from "./painel/graficos.ts";
 import { loadCancelled } from "./painel/opcoes.ts";
 import { hideDashboard } from "./painel/pecas.ts";
 import { showDashboard } from "./painel/tela.ts";
+import { type Table, unpivotPeriods } from "./perfil/meses.ts";
 import { type Column, profileColumns, type Role } from "./perfil/perfil.ts";
 import { validatePlan } from "./plano/plano.ts";
 import { planByRules } from "./plano/regras.ts";
@@ -96,7 +97,20 @@ function showPanel(
     result,
     looksLikeSales ? suggested.status : null,
   );
-  const columns = profileColumns(result.header, rows, overrides);
+  const original: Table = { header: result.header, rows };
+  let table = original;
+  let columns = profileColumns(table.header, rows, overrides);
+  // Um mês por coluna: abre em linhas. A decisão não depende do que a pessoa mudou em "Ajustar".
+  if (!looksLikeSales) {
+    const opened = unpivotPeriods(
+      original,
+      overrides.size > 0 ? profileColumns(result.header, rows) : columns,
+    );
+    if (opened) {
+      table = opened;
+      columns = profileColumns(table.header, table.rows, overrides);
+    }
+  }
   const warning =
     suggested.value === null
       ? ""
@@ -112,13 +126,14 @@ function showPanel(
     },
     changed !== undefined,
   );
-  const plan = validatePlan(planByRules(columns, rows), columns);
+  const plan = validatePlan(planByRules(columns, table.rows), columns);
   showGeneric(
-    { ...result, rows },
+    { ...result, ...table },
     columns,
     plan,
     warning,
     changed === undefined,
+    table === original ? undefined : original,
   );
   if (changed !== undefined) byId(`role-${changed}`).focus();
 }

@@ -11,7 +11,8 @@ import { colors, labels } from "../config.ts";
 import { byId, el } from "../dom.ts";
 import type { ReadResult } from "../leitura/ler.ts";
 import { normalizeName } from "../mapeamento/sugerir.ts";
-import type { Column } from "../perfil/perfil.ts";
+import type { Table } from "../perfil/meses.ts";
+import { type Column, prettyName } from "../perfil/perfil.ts";
 import type { ChartSpec, DashboardPlan, Metric } from "../plano/plano.ts";
 import { icon } from "../tema.ts";
 import { type Expansion, openExpanded } from "./ampliar.ts";
@@ -97,6 +98,7 @@ export function showGeneric(
   plan: DashboardPlan,
   warning: string, // o que ficou fora das contas ("" se nada)
   focus: boolean, // ao abrir o arquivo; numa mudança em "Ajustar" o foco fica onde está
+  original?: Table, // a planilha como veio, se os meses estavam em colunas
 ): void {
   hideDashboard();
   const { rows } = result;
@@ -106,7 +108,11 @@ export function showGeneric(
   title.tabIndex = -1;
 
   // --- Números principais e destaques em frases ---
-  const cards = plan.cards.map((metric, i) => {
+  // Com os meses abertos em linhas, contar linhas daria 12 vezes o que a pessoa vê na planilha.
+  const metrics = original
+    ? plan.cards.filter(({ kind }) => kind !== "count")
+    : plan.cards;
+  const cards = metrics.map((metric, i) => {
     const label = metricLabel(metric, columns);
     const { box, value } = stat(
       label,
@@ -178,7 +184,7 @@ export function showGeneric(
     const headers = [
       byName(spec, columns),
       label,
-      ...(spec.metric.kind === "count" ? [] : ["Linhas"]),
+      ...(spec.metric.kind === "count" || original ? [] : ["Linhas"]),
     ];
     const table = dataTable(name, headers);
     parts.box.append(table.box);
@@ -228,7 +234,7 @@ export function showGeneric(
   // --- Tabela com todas as colunas: nada da planilha fica escondido ---
   const all = dataTable(
     "Planilha completa",
-    columns.map((column) => column.name),
+    original?.header.map(prettyName) ?? columns.map((column) => column.name),
     "Ver a planilha completa",
   );
   const allBox = el(
@@ -424,7 +430,7 @@ export function showGeneric(
       const tableRows = groups.map((g) => [
         spec.kind === "line" ? dayText(g.label) : g.label,
         format(g.value),
-        ...(spec.metric.kind === "count" ? [] : [count(g.count)]),
+        ...(spec.metric.kind === "count" || original ? [] : [count(g.count)]),
       ]);
       item.table.update(tableRows);
       item.expansion.data = {
@@ -458,7 +464,7 @@ export function showGeneric(
     highlightsBox.classList.toggle("lg:col-span-3", alone);
     mainBox?.classList.toggle("lg:col-span-3", alone);
     mainBox?.classList.toggle("lg:col-span-2", !alone);
-    all.update(selected.map((row) => rows[row]));
+    all.update(original?.rows ?? selected.map((row) => rows[row]));
   }
 
   const unreadable = columns.filter((column) => column.unreadable > 0);

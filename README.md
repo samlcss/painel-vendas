@@ -69,6 +69,10 @@ arquivo → leitura → perfil das colunas → plano → cálculos → tela
 | Tela | `src/painel/generico.ts` | Desenha qualquer plano, com destaques em frases, filtro de período, planilha completa, PNG e PDF. |
 
 - **Ajustar** (recolhido, no fim da página): trocar de aba, corrigir o papel de uma coluna, abrir o **painel de vendas** (se a planilha tiver data, valor e canal) e ver os detalhes da leitura.
+- **Meses em colunas** (Jan, Fev, Mar... ou 2024, 2025, 2026): o site soma tudo e mostra a evolução. A coluna "Total" não entra de novo na conta. A planilha completa aparece como veio.
+- **Saldo de extrato:** com uma coluna de data, saldo vira média, porque somar o saldo de cada dia não faz sentido. Valor acumulado também.
+- **Data de nascimento ou de admissão:** não vira gráfico de valor por mês. Serve só para contar pessoas.
+- **Hora do dia:** as horas ficam em ordem e juntas por hora cheia (10h15 e 10h45 são 10h).
 - **Separador decimal:** `1.249` pode ser mil ou 1,249. O site olha os outros valores da coluna, e depois os do arquivo, para decidir. Sem nenhuma pista, vale o formato brasileiro (mil).
 
 ### Leitura

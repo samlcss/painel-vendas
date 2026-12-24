@@ -336,3 +336,34 @@ for (const [who, heading] of [
       .fill("2026-11-30");
     await expect(warning).toHaveCount(0);
   });
+
+// À mão: Sul 10 + 20 + 30 = 60; Norte 1 + 2 + 3 = 6; total 66. Março é o maior: 33.
+test("meses em colunas: soma tudo e mostra a evolução; a planilha completa fica como veio", async ({
+  page,
+}) => {
+  await drop(
+    page,
+    "Loja;Jan;Fev;Mar\r\nSul;10;20;30\r\nNorte;1;2;3\r\n",
+    "meses.csv",
+  );
+  await expect(card(page, "Total")).toHaveText("66");
+  await expect(card(page, "Quantidade de linhas")).toHaveCount(0);
+  await expect(chartTitles(page)).toHaveText([
+    "Total por mês",
+    "Destaques",
+    "Total por loja",
+  ]);
+  await expect(highlights(page).first()).toHaveText(
+    /^Mês com maior totalMar33 · 50% do total$/,
+  );
+  await page.getByText("Ver a planilha completa").click();
+  const table = page.getByRole("table", { name: "Planilha completa" });
+  await expect(table.locator("th")).toHaveText(["Loja", "Jan", "Fev", "Mar"]);
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+  // Mudar uma coluna em "Ajustar" não desfaz a abertura dos meses.
+  await adjust(page).click();
+  await page
+    .getByLabel("Total", { exact: true })
+    .selectOption({ label: "Número para tirar a média" });
+  await expect(card(page, "Média de total")).toHaveText("11");
+});

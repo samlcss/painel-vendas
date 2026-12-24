@@ -23,6 +23,7 @@ export interface Column {
   empty: number;
   unreadable: number; // células que não são data ou número numa coluna de data ou número
   ordered: boolean; // categoria com ordem própria (meses, anos)
+  clock: boolean; // categoria de horas do dia ("10:30"): agrupa por hora cheia
   code: boolean; // número que identifica (id, CEP): não serve nem para agrupar
   numbers?: (number | null)[]; // sum e avg: valor de cada linha
   days?: string[]; // date: aaaa-mm-dd de cada linha ("" se não for data)
@@ -49,6 +50,11 @@ const WORDS = {
   money:
     /^(valor|valores|vlr|vl|preco|receita|receitas|faturamento|custo|custos|despesa|despesas|gasto|gastos|salario|salarios|lucro|pagamento|mensalidade|comissao)$/,
   notMoney: /^(pct|percentual|perc|percent|porcentagem|taxa|qtd|quantidade)$/,
+  // Saldo é uma fotografia do momento: somar os saldos de cada dia não significa nada.
+  running: /(^|_)acumulad[oa](_|$)/,
+  balance: /(^|_)saldo(_|$)/,
+  date: /^(data|dt|dia)(_|$)/,
+  duration: /extra|trabalhad|duracao|tempo/,
   // Só como primeira palavra e no singular: "dia" é um dia; "dias" é uma quantidade.
   period:
     /^(ano|semestre|trimestre|bimestre|mes|quinzena|semana|dia|hora)(?!_(extra|trabalhad))(_|$)/,
@@ -76,6 +82,40 @@ const PRETTY: Record<string, string> = {
   descricao: "descrição",
   comissao: "comissão",
   salario: "salário",
+  ferias: "férias",
+  nivel: "nível",
+  distancia: "distância",
+  historico: "histórico",
+  endereco: "endereço",
+  regiao: "região",
+  municipio: "município",
+  area: "área",
+  genero: "gênero",
+  horario: "horário",
+  periodo: "período",
+  funcionario: "funcionário",
+  usuario: "usuário",
+  veiculo: "veículo",
+  responsavel: "responsável",
+  orcamento: "orçamento",
+  producao: "produção",
+  avaliacao: "avaliação",
+  observacao: "observação",
+  observacoes: "observações",
+  emissao: "emissão",
+  admissao: "admissão",
+  devolucao: "devolução",
+  operacao: "operação",
+  duracao: "duração",
+  saida: "saída",
+  inicio: "início",
+  convenio: "convênio",
+  medico: "médico",
+  tecnico: "técnico",
+  mecanico: "mecânico",
+  liquido: "líquido",
+  credito: "crédito",
+  debito: "débito",
   uf: "UF",
   id: "ID",
   cpf: "CPF",
@@ -124,8 +164,17 @@ const MONTH_NAME =
 const fullYear = (text = "0") =>
   text.length === 2 ? 2000 + Number(text) : Number(text);
 
+// "10:30", "10:30:00", "8h" ou "8h30" → 10 ou 8. null: não é uma hora do dia.
+const CLOCK = /^([01]?\d|2[0-3])(?::[0-5]\d(?::[0-5]\d)?|h(?:[0-5]\d)?)$/i;
+export function clockHour(cell: string): number | null {
+  const match = CLOCK.exec(cell.trim());
+  return match ? Number(match[1]) : null;
+}
+
 // Posição no tempo de "março", "mar/26", "03/2026", "2026-03" ou de um número (ano, mês). null: não é.
 export function timeOrder(value: string): number | null {
+  const hour = clockHour(value);
+  if (hour !== null) return hour;
   const text = normalizeName(value);
   const named = MONTH_NAME.exec(text);
   if (named) {
@@ -214,7 +263,15 @@ function isCode(tokens: string[], name: string, filled: string[]): boolean {
   );
 }
 
-function guessRole(name: string, scanned: Scan): Pick<Column, "role" | "code"> {
+const isClock = (name: string, filled: string[]) =>
+  !WORDS.duration.test(name) &&
+  mostly(filled, (cell) => clockHour(cell) !== null);
+
+function guessRole(
+  name: string,
+  scanned: Scan,
+  hasDate: boolean,
+): Pick<Column, "role" | "code"> {
   const { filled, distinct } = scanned;
   const tokens = name.split("_");
   const as = (role: Role, code = false) => ({ role, code });
@@ -227,11 +284,15 @@ function guessRole(name: string, scanned: Scan): Pick<Column, "role" | "code"> {
     );
   };
   if (WORDS.period.test(name) && filled.every(isPeriod)) return as("category");
+  if (isClock(name, filled)) return as("category");
   const repeats = distinct.size <= FEW || distinct.size <= filled.length / 2;
   if (WORDS.group.test(name) && filled.every((cell) => /^\d+$/.test(cell)))
     return as(repeats ? "category" : "text", !repeats);
   if (isCode(tokens, name, filled)) return as("text", true);
   if (mostly(filled, (cell) => scanned.number(cell) !== null)) {
+    // Com data, "saldo" é o de cada dia; sem data (estoque), é a quantidade de cada item.
+    if (WORDS.running.test(name) || (hasDate && WORDS.balance.test(name)))
+      return as("avg");
     const total = tokens.includes("total");
     const average =
       filled.some((cell) => cell.endsWith("%")) ||
@@ -254,6 +315,7 @@ export function profileColumns(
   const hasPrice = names.some((name) =>
     name.split("_").some((t) => WORDS.money.test(t)),
   );
+  const hasDate = names.some((name) => WORDS.date.test(name));
   const scans = header.map((_, index) => scan(rows, index));
   // Coluna em dúvida ("1.249") segue as outras do mesmo arquivo, se elas concordam entre si.
   const styles = new Set(scans.map((s) => s.decimal).filter(Boolean));
@@ -263,10 +325,11 @@ export function profileColumns(
     const scanned = scans[index];
     scanned.decimal ??= fileDecimal;
     const { cells, filled, distinct } = scanned;
-    const guess = guessRole(names[index], scanned);
+    const guess = guessRole(names[index], scanned, hasDate);
     const role = overrides.get(index) ?? guess.role;
     const tokens = names[index].split("_");
     const percent = filled.some((cell) => cell.endsWith("%"));
+    const clock = role === "category" && isClock(names[index], filled);
     const column: Column = {
       index,
       name: prettyName(raw, index),
@@ -286,11 +349,13 @@ export function profileColumns(
       ordered:
         role === "category" &&
         distinct.size > 1 &&
-        ([...distinct].every(
-          (v) => timeOrder(v) !== null && !/^\d+$/.test(v),
-        ) ||
+        (clock ||
+          [...distinct].every(
+            (v) => timeOrder(v) !== null && !/^\d+$/.test(v),
+          ) ||
           (WORDS.period.test(names[index]) &&
             [...distinct].every((v) => timeOrder(v) !== null))),
+      clock,
       code: guess.code,
     };
     if (role === "sum" || role === "avg") {

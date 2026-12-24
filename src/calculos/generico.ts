@@ -1,4 +1,10 @@
-import { type Column, groupKey, isBlank, timeOrder } from "../perfil/perfil.ts";
+import {
+  type Column,
+  clockHour,
+  groupKey,
+  isBlank,
+  timeOrder,
+} from "../perfil/perfil.ts";
 import type { ChartSpec, Metric } from "../plano/plano.ts";
 
 // Funções puras para qualquer planilha. O painel de vendas tem as suas em vendas.ts (com centavos,
@@ -110,6 +116,8 @@ export function groupRows(
     } else {
       label = (rows[row][by] ?? "").trim();
       if (isBlank(label)) label = "";
+      const hour = column.clock ? clockHour(label) : null;
+      if (hour !== null) label = `${hour}h`; // 10:15 e 10:30 são o mesmo grupo
       const known = keys.get(label);
       key = known ?? groupKey(label);
       if (known === undefined) keys.set(label, key);

@@ -9,6 +9,7 @@ import {
 } from "../src/calculos/generico.ts";
 import type { ReadResult } from "../src/leitura/ler.ts";
 import { readXlsx } from "../src/leitura/xlsx.ts";
+import { unpivotPeriods } from "../src/perfil/meses.ts";
 import {
   type Column,
   prettyName,
@@ -445,5 +446,122 @@ describe("último mês incompleto", () => {
     ["sem datas", [], null],
   ])("%s", (_, days, expected) => {
     expect(partialLastMonth(days)).toBe(expected);
+  });
+});
+
+describe("situações que enganavam", () => {
+  it("salário não vira gráfico por mês de admissão; contar pessoas, sim", () => {
+    const staff = [
+      ["10/01/2020", "Vendas", "2000"],
+      ["10/05/2024", "Vendas", "3000"],
+      ["10/09/2026", "RH", "2500"],
+    ];
+    const names = ["data_admissao", "setor", "salario"];
+    const kinds = (n: number) => {
+      const rows = staff.map((row) => row.slice(0, n));
+      const columns = profileColumns(names.slice(0, n), rows);
+      return planByRules(columns, rows).charts.map((c) => c.kind);
+    };
+    expect(kinds(3)).toEqual(["bar"]);
+    expect(kinds(2)).toEqual(["line", "bar"]);
+  });
+
+  it("horas do dia: em ordem e juntas por hora cheia", () => {
+    const rows = [
+      ["17:30", "1"],
+      ["9:15", "2"],
+      ["10:00", "4"],
+      ["10:45:00", "8"],
+      ["8h30", "16"],
+    ];
+    const columns = profileColumns(["hora", "valor"], rows);
+    expect(columns[0].clock).toBe(true);
+    const spec = {
+      kind: "bar",
+      by: 0,
+      metric: { kind: "sum", column: 1 },
+    } as const;
+    const { groups } = groupRows(spec, columns, rows, [0, 1, 2, 3, 4]);
+    expect(groups.map((g) => [g.label, g.value])).toEqual([
+      ["8h", 16],
+      ["9h", 2],
+      ["10h", 12],
+      ["17h", 1],
+    ]);
+  });
+
+  it("horas trabalhadas são duração, não hora do dia", () => {
+    expect(one("horas_trabalhadas", ["08:00", "07:30", "08:00"]).clock).toBe(
+      false,
+    );
+  });
+
+  it("saldo: média no extrato (tem data), soma no estoque", () => {
+    const rows = [
+      ["05/12/2026", "100,00"],
+      ["06/12/2026", "150,00"],
+    ];
+    expect(profileColumns(["data", "saldo"], rows)[1].role).toBe("avg");
+    expect(profileColumns(["item", "saldo"], rows)[1].role).toBe("sum");
+    expect(one("valor_acumulado", ["10,00", "30,00"]).role).toBe("avg");
+  });
+
+  it("nome sem acento ganha acento", () => {
+    expect(prettyName("dias_ferias", 0)).toBe("Dias férias");
+    expect(prettyName("nivel", 0)).toBe("Nível");
+  });
+});
+
+describe("meses em colunas", () => {
+  const open = (header: string[], rows: string[][]) =>
+    unpivotPeriods({ header, rows }, profileColumns(header, rows));
+
+  it("vira uma linha por mês, sem a coluna Total e sem repetir a meta", () => {
+    expect(
+      open(
+        ["Loja", "Meta", "Jan", "Fev", "Mar", "Total"],
+        [
+          ["Sul", "100", "10", "20", "30", "60"],
+          ["Norte", "200", "1", "", "3", "4"],
+        ],
+      ),
+    ).toEqual({
+      header: ["Loja", "Meta", "Mês", "Total"],
+      rows: [
+        ["Sul", "100", "Jan", "10"],
+        ["Sul", "", "Fev", "20"],
+        ["Sul", "", "Mar", "30"],
+        ["Norte", "200", "Jan", "1"],
+        ["Norte", "", "Mar", "3"],
+      ],
+    });
+  });
+
+  it("mês digitado como data, e anos", () => {
+    const row = [["a", "5", "7", "9"]];
+    expect(
+      open(["x", "2026-01-01", "2026-02-01", "01/03/2026"], row)?.rows.map(
+        (r) => r[1],
+      ),
+    ).toEqual(["01/2026", "02/2026", "03/2026"]);
+    expect(open(["x", "2024", "2025", "2026"], row)?.header).toEqual([
+      "x",
+      "Ano",
+      "Total",
+    ]);
+  });
+
+  it("porcentagem vira média, não soma", () => {
+    const table = open(["x", "Jan", "Fev", "Mar"], [["a", "5%", "7%", "9%"]]);
+    if (!table) throw new Error("não abriu");
+    expect(profileColumns(table.header, table.rows)[2].role).toBe("avg");
+  });
+
+  it("não mexe em planilha comum, em dois meses, em mês repetido nem em marcações", () => {
+    const row = [["a", "1", "2", "3"]];
+    expect(open(["x", "Peso", "Altura", "Idade"], row)).toBeNull();
+    expect(open(["x", "Jan", "Fev", "Peso"], row)).toBeNull();
+    expect(open(["x", "Jan", "Fev", "Jan"], row)).toBeNull();
+    expect(open(["x", "Jan", "Fev", "Mar"], [["a", "x", "", "x"]])).toBeNull();
   });
 });

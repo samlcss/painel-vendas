@@ -85,10 +85,15 @@ export function planByRules(
   const charts: ChartSpec[] = [];
 
   const dates = columns.filter((c) => c.role === "date" && c.distinct > 1);
-  // Nascimento descreve a pessoa, não quando as coisas aconteceram.
+  // Nascimento e admissão descrevem a pessoa, não quando o valor aconteceu: salário por mês de
+  // admissão pareceria a folha de pagamento. Para contar pessoas, servem.
   const date =
-    dates.find((c) => !/nasc|aniversario/.test(normalizeName(c.name))) ??
-    dates[0];
+    dates.find(
+      (c) =>
+        !/nasc|aniversario|admiss|contratacao|demiss|desligamento/.test(
+          normalizeName(c.name),
+        ),
+    ) ?? (metric.kind === "count" ? dates[0] : undefined);
   if (date) {
     const step = monthsOrDays(date.days ?? []);
     charts.push({ kind: "line", by: date.index, step, metric });
@@ -97,7 +102,9 @@ export function planByRules(
   // Uma categoria com um valor só não compara nada.
   const usable = columns.filter((c) => c.role === "category" && c.distinct > 1);
   // Meses e anos primeiro; depois as que cabem inteiras no gráfico; as enormes por último.
-  const rank = (c: Column) => (c.ordered ? 0 : c.distinct <= 12 ? 1 : 2);
+  // Hora do dia tem ordem, mas não conta a história da planilha: não passa na frente.
+  const rank = (c: Column) =>
+    c.ordered && !c.clock ? 0 : c.distinct <= 12 || c.clock ? 1 : 2;
   usable.sort((a, b) => rank(a) - rank(b) || a.index - b.index);
   // Nenhuma categoria: usa um texto (ex.: nome do produto), que ainda mostra os maiores.
   if (usable.length === 0 && metric.kind !== "count") {
