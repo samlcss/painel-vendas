@@ -7,6 +7,7 @@ import {
   parseNumberBR,
 } from "../src/leitura/valores.ts";
 import { cellText, readXlsx } from "../src/leitura/xlsx.ts";
+import { profileColumns } from "../src/perfil/perfil.ts";
 import { toXlsx } from "../tools/planilhas.ts";
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -31,6 +32,26 @@ describe("readXlsx", () => {
     ]);
     expect(parseDateBR(result.rows[1][0])).not.toBeNull();
     expect(result.encoding).toBeUndefined();
+  });
+
+  it("usa o formato da célula: porcentagem vira média e R$ vira dinheiro", async () => {
+    const file = toXlsx({
+      A: [
+        ["item", "desconto", "parte"],
+        ["a", { n: 0.07, as: "percent" }, { n: 1249.9, as: "money" }],
+        ["b", { n: 0.15, as: "percent" }, { n: -5, as: "money" }],
+      ],
+    });
+    const { header, rows } = await readXlsx("a.xlsx", file);
+    expect(rows).toEqual([
+      ["a", "7%", "R$ 1249,9"],
+      ["b", "15%", "-R$ 5"],
+    ]);
+    const [, discount, money] = profileColumns(header, rows);
+    expect(discount).toMatchObject({ role: "avg", percent: true });
+    expect(discount.numbers).toEqual([7, 15]);
+    expect(money).toMatchObject({ role: "sum", money: true });
+    expect(money.numbers).toEqual([1249.9, -5]);
   });
 
   it("abre a aba com mais dados e lista as outras (sem as vazias)", async () => {

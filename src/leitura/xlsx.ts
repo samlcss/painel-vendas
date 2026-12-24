@@ -9,6 +9,15 @@ const BROKEN =
   "Não consegui abrir esta planilha. Abra no Excel, salve de novo como .xlsx ou CSV e tente outra vez.";
 
 type Cell = string | number | boolean | Date | null;
+interface FormattedCell {
+  value: Cell;
+  formatId?: number;
+  format?: string;
+}
+const PERCENT_IDS = new Set([9, 10]); // formatos prontos do Excel: 0% e 0,00%
+
+const isPercent = ({ formatId, format }: FormattedCell) =>
+  PERCENT_IDS.has(formatId ?? -1) || format?.includes("%") === true;
 
 // Soma os tamanhos anotados no ZIP, sem descompactar nada.
 function unzippedSize(bytes: Uint8Array): number {
@@ -42,21 +51,29 @@ export function cellText(cell: Cell): string {
   return cell;
 }
 
-const filledCells = (data: Cell[][]) =>
-  data.reduce(
-    (sum, row) => sum + row.filter((cell) => cell !== null).length,
-    0,
-  );
+// O Excel guarda 15% como 0,15 e R$ 10 como 10: o formato da célula é que diz o que o número é.
+function formattedText(cell: FormattedCell | null | undefined): string {
+  const value = cell?.value ?? null;
+  if (cell && typeof value === "number") {
+    if (isPercent(cell)) return `${cellText(value * 100)}%`;
+    if (cell.format?.includes("R$"))
+      return `${value < 0 ? "-" : ""}R$ ${cellText(Math.abs(value))}`;
+  }
+  return cellText(value);
+}
+
+const filledCells = (data: string[][]) =>
+  data.reduce((sum, row) => sum + row.filter((cell) => cell !== "").length, 0);
 
 // Tira colunas vazias (tabela que não começa na coluna A) e deixa todas as linhas com a mesma largura.
-function toRows(data: Cell[][]): string[][] {
+function toRows(data: string[][]): string[][] {
   const used = new Set<number>();
   for (const row of data)
     row.forEach((cell, col) => {
-      if (cell !== null && cell !== "") used.add(col);
+      if (cell !== "") used.add(col);
     });
   const cols = [...used].sort((a, b) => a - b);
-  return data.map((row) => cols.map((col) => cellText(row[col] ?? null)));
+  return data.map((row) => cols.map((col) => row[col] ?? ""));
 }
 
 // Sem `sheet`, abre a aba com mais dados.
@@ -68,7 +85,7 @@ export async function readXlsx(
 ): Promise<ReadResult> {
   validateXlsxBytes(bytes);
   onProgress(25, "Abrindo a planilha…");
-  let workbook: { sheet: string; data: Cell[][] }[];
+  let workbook: { sheet: string; cells: FormattedCell[][] }[];
   let size: number;
   try {
     size = unzippedSize(bytes);
@@ -81,13 +98,18 @@ export async function readXlsx(
     );
   }
   try {
-    workbook = (await readWorkbook(bytes.buffer)) as typeof workbook;
+    workbook = (await readWorkbook(bytes.buffer, {
+      detailed: true,
+    })) as unknown as typeof workbook;
   } catch (error) {
     console.warn(error);
     throw new ReadError(BROKEN);
   }
   const withData = workbook
-    .map((item) => ({ ...item, filled: filledCells(item.data) }))
+    .map(({ sheet, cells }) => {
+      const data = cells.map((row) => Array.from(row, formattedText));
+      return { sheet, data, filled: filledCells(data) };
+    })
     .filter((item) => item.filled > 0);
   const chosen =
     withData.find((item) => item.sheet === sheet) ??

@@ -1,10 +1,16 @@
 import { el } from "../dom.ts";
-import { barChart, type Chart, lineChart, monthChart } from "./graficos.ts";
+import {
+  barChart,
+  type Chart,
+  horizontalBarChart,
+  lineChart,
+  monthChart,
+} from "./graficos.ts";
 import { dataTable } from "./tabela.ts";
 
 export interface Expansion {
   title: string;
-  kind: "line" | "bar" | "month";
+  kind: "line" | "bar" | "horizontal" | "month";
   categories: string[];
   values: number[];
   goal: number | null;
@@ -14,7 +20,12 @@ export interface Expansion {
   rows: string[][];
 }
 
-const FACTORY = { line: lineChart, bar: barChart, month: monthChart };
+const FACTORY = {
+  line: lineChart,
+  bar: barChart,
+  horizontal: horizontalBarChart,
+  month: monthChart,
+};
 
 // Janela grande com o gráfico e todos os números dele (a tabela já vem aberta).
 // <dialog> nativo: o teclado fica preso dentro dela, Esc fecha e o foco volta ao botão que abriu.
@@ -39,6 +50,9 @@ export function openExpanded(data: Expansion): void {
   const area = el("div", "mt-4 h-[50vh] min-h-64 w-full");
   area.setAttribute("role", "img");
   area.setAttribute("aria-label", data.title);
+  // 30 barras deitadas precisam de mais altura que a tela: a janela rola.
+  if (data.kind === "horizontal")
+    area.style.height = `max(50vh, ${data.categories.length * 1.75}rem)`;
   const table = dataTable(data.title, data.headers);
   table.box.open = true;
   dialog.append(

@@ -13,7 +13,7 @@ import type { Column } from "../perfil/perfil.ts";
 import type { ChartSpec, DashboardPlan, Metric } from "../plano/plano.ts";
 import { type Expansion, openExpanded } from "./ampliar.ts";
 import { composeImage, downloadPng } from "./exportar.ts";
-import { barChart, lineChart, money } from "./graficos.ts";
+import { barChart, horizontalBarChart, lineChart, money } from "./graficos.ts";
 import { chartBox, hideDashboard, keepCharts, stat } from "./pecas.ts";
 import { dataTable } from "./tabela.ts";
 
@@ -199,10 +199,21 @@ export function showGeneric(
 
   root.replaceChildren(title, hero, period, grid, allBox, exportBar);
   root.hidden = false; // antes de criar os gráficos: eles medem o tamanho da caixa
-  const drawn = charts.map((chart) => ({
-    ...chart,
-    chart: (chart.spec.kind === "line" ? lineChart : barChart)(chart.area),
-  }));
+  const drawn = charts.map((chart) => {
+    // Meses e anos ficam em pé, da esquerda para a direita; nomes ficam deitados, para caber.
+    const kind: Expansion["kind"] =
+      chart.spec.kind === "line"
+        ? "line"
+        : columns[chart.spec.by].ordered
+          ? "bar"
+          : "horizontal";
+    const create = {
+      line: lineChart,
+      bar: barChart,
+      horizontal: horizontalBarChart,
+    }[kind];
+    return { ...chart, kind, chart: create(chart.area) };
+  });
   keepCharts(drawn.map((item) => item.chart));
 
   // "Maior total por cidade: Recife (R$ 10,00)".
@@ -291,7 +302,7 @@ export function showGeneric(
       item.table.update(tableRows);
       item.expansion.data = {
         title: name,
-        kind: spec.kind,
+        kind: item.kind,
         categories: large.shown.map((g) => g.label),
         values: large.shown.map((g) => g.value),
         goal: null,
