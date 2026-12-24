@@ -97,7 +97,7 @@ export function showGeneric(
       box.children[0].classList.replace("text-muted", "text-surface");
     return { metric, label, box, value, format: formatter(metric, columns) };
   });
-  const numbers = el("div", "flex flex-wrap gap-4");
+  const numbers = el("div", "flex flex-wrap gap-4 print:flex-nowrap");
   numbers.append(...cards.map((card) => card.box));
   const periodText = el("p", "text-sm text-muted");
   const note = el("p", "mt-3 text-sm text-muted");
@@ -197,7 +197,10 @@ export function showGeneric(
   others.forEach(({ box }, i) => {
     box.classList.add(...chartSpan(i, others.length).split(" "));
   });
-  const grid = el("div", "mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-6");
+  const grid = el(
+    "div",
+    "mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-6 max-md:print:grid-cols-2",
+  );
   grid.append(...others.map((chart) => chart.box));
 
   // --- Tabela com todas as colunas: nada da planilha fica escondido ---
