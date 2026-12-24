@@ -9,6 +9,7 @@ import "./estilo.css";
 import { mountDropZone } from "./leitura/caixa.ts";
 import type { ReadResult } from "./leitura/ler.ts";
 import { renderSummary } from "./leitura/resumo.ts";
+import { parseNumberBR } from "./leitura/valores.ts";
 import type { Mapping } from "./mapeamento/campos.ts";
 import { headerSignature, loadMapping } from "./mapeamento/memoria.ts";
 import { suggestMapping } from "./mapeamento/sugerir.ts";
@@ -19,7 +20,7 @@ import { money } from "./painel/graficos.ts";
 import { loadCancelled } from "./painel/opcoes.ts";
 import { hideDashboard } from "./painel/pecas.ts";
 import { showDashboard } from "./painel/tela.ts";
-import { profileColumns, type Role } from "./perfil/perfil.ts";
+import { type Column, profileColumns, type Role } from "./perfil/perfil.ts";
 import { validatePlan } from "./plano/plano.ts";
 import { planByRules } from "./plano/regras.ts";
 import { applyTheme, loadTheme, mountThemeControls } from "./tema.ts";
@@ -59,25 +60,22 @@ function openSales(result: ReadResult, suggested: Mapping): void {
 }
 
 // Venda cancelada não é venda: os dois painéis precisam mostrar o mesmo total.
-function dropCancelled(
-  result: ReadResult,
-  { status, value }: Mapping,
-): { rows: string[][]; warning: string } {
-  if (status === null || value === null)
-    return { rows: result.rows, warning: "" };
+function splitCancelled(result: ReadResult, status: number | null) {
+  if (status === null) return { kept: result.rows, removed: [] };
   const cancelled =
     loadCancelled(headerSignature(result.header)) ??
     matchingValues(distinctValues(result.rows, status), "cancelled");
-  const { kept, removed } = withoutCancelled(result.rows, status, cancelled);
-  if (removed.length === 0) return { rows: kept, warning: "" };
-  // O perfil já sabe o separador decimal do arquivo: "1.249" pode ser 1,249.
-  const { numbers } = profileColumns(result.header, result.rows)[value];
-  const total = removed.reduce((sum, row) => sum + (numbers?.[row] ?? 0), 0);
-  const lines = removed.length.toLocaleString("pt-BR");
-  return {
-    rows: kept,
-    warning: `Linhas canceladas fora do painel: ${lines} (${money(total)}).`,
-  };
+  return withoutCancelled(result.rows, status, cancelled);
+}
+
+function cancelledWarning(removed: string[][], value: Column): string {
+  if (removed.length === 0) return "";
+  const total = removed.reduce(
+    (sum, row) =>
+      sum + (parseNumberBR(row[value.index] ?? "", value.decimal) ?? 0),
+    0,
+  );
+  return `Linhas canceladas fora do painel: ${removed.length.toLocaleString("pt-BR")} (${money(total)}).`;
 }
 
 // --- Painel geral: abre sozinho, sem perguntas ---
@@ -94,10 +92,15 @@ function showPanel(
     suggested.date !== null &&
     suggested.value !== null &&
     suggested.channel !== null;
-  const { rows, warning } = looksLikeSales
-    ? dropCancelled(result, suggested)
-    : { rows: result.rows, warning: "" };
+  const { kept: rows, removed } = splitCancelled(
+    result,
+    looksLikeSales ? suggested.status : null,
+  );
   const columns = profileColumns(result.header, rows, overrides);
+  const warning =
+    suggested.value === null
+      ? ""
+      : cancelledWarning(removed, columns[suggested.value]);
   renderAdjust(
     result,
     columns,

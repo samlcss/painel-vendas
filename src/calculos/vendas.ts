@@ -172,19 +172,17 @@ export function matchingValues(
   return values.filter((value) => GUESS[kind].test(normalizeName(value)));
 }
 
-// Para o painel geral: separa as linhas canceladas (devolve a posição delas) das que contam.
+// Para o painel geral: separa as linhas canceladas das que contam.
 export function withoutCancelled(
   rows: string[][],
   status: number,
   cancelled: string[],
-): { kept: string[][]; removed: number[] } {
+): { kept: string[][]; removed: string[][] } {
   const names = new Set(cancelled.map(normalizeName).filter(Boolean));
-  const removed: number[] = [];
-  const kept = rows.filter((row, i) => {
-    if (!names.has(normalizeName(cell(row, status)))) return true;
-    removed.push(i);
-    return false;
-  });
+  const kept: string[][] = [];
+  const removed: string[][] = [];
+  for (const row of rows)
+    (names.has(normalizeName(cell(row, status))) ? removed : kept).push(row);
   return { kept, removed };
 }
 

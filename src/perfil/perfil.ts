@@ -18,6 +18,7 @@ export interface Column {
   role: Role;
   money: boolean; // mostra em R$
   percent: boolean; // as células têm "%"
+  decimal: Decimal | null; // separador decimal usado na leitura (null: em dúvida, vale o brasileiro)
   distinct: number;
   empty: number;
   unreadable: number; // células que não são data ou número numa coluna de data ou número
@@ -270,6 +271,7 @@ export function profileColumns(
         (tokens.some((t) => WORDS.money.test(t)) ||
           (names[index] === "total" && hasPrice) ||
           filled.some((cell) => /^-?\s*R\$/i.test(cell))),
+      decimal: scanned.decimal,
       distinct: distinct.size,
       empty: cells.length - filled.length,
       unreadable: 0,
