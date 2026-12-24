@@ -180,7 +180,16 @@ describe("resposta da IA", () => {
   );
 });
 
-it("chave que não é da Anthropic é recusada antes de qualquer pedido", async () => {
-  for (const key of ["", "abc", "sk-proj-123", "sk-ant-çã"])
-    await expect(askAi(key, "x")).rejects.toThrow("sk-ant-");
-});
+it.each([
+  ["google", ["", "sk-proj-123", "sk-ant-123", "chave com espaço", "çã"]],
+  ["openai", ["", "AIzaabc", "sk-ant-123", "sk-çã"]],
+  ["anthropic", ["", "abc", "sk-proj-123", "sk-ant-çã"]],
+] as const)(
+  "chave que não é da empresa escolhida (%s) é recusada antes de qualquer pedido",
+  async (provider, keys) => {
+    for (const key of keys)
+      await expect(askAi(provider, key, "x")).rejects.toThrow(
+        "Essa chave não parece ser",
+      );
+  },
+);

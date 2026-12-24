@@ -1,8 +1,14 @@
 import { byId, el } from "../dom.ts";
-import { AiError, askAi } from "../plano/ia.ts";
+import { AiError, askAi, PROVIDERS, type Provider } from "../plano/ia.ts";
 
 // Só na memória da página: fechou ou recarregou, sumiu. Nunca vai para o localStorage.
-let key = "";
+// Uma chave por empresa: trocar de IA não pode mandar a chave de uma para a outra.
+const keys: Record<Provider, string> = {
+  google: "",
+  openai: "",
+  anthropic: "",
+};
+let provider: Provider = "google";
 
 const BUTTON =
   "rounded-xl border border-primary px-3 py-1.5 text-primary disabled:opacity-60";
@@ -40,29 +46,44 @@ export function aiSection(
   preview.setAttribute("role", "region");
   preview.setAttribute("aria-label", "O que será enviado");
 
-  const input = el(
-    "input",
-    "mt-1 block w-full max-w-md rounded-lg border border-border bg-surface px-2 py-1.5",
-  );
+  const FIELD =
+    "mt-1 block w-full max-w-md rounded-lg border border-border bg-surface px-2 py-1.5";
+  const choice = el("select", FIELD);
+  choice.id = "ai-provider";
+  for (const [id, { label }] of Object.entries(PROVIDERS))
+    choice.append(new Option(label, id));
+  choice.value = provider;
+  const choiceLabel = el("label", "font-medium", "Qual IA usar");
+  choiceLabel.htmlFor = choice.id;
+  const company = el("div", "");
+  company.append(choiceLabel, choice);
+
+  const input = el("input", FIELD);
   input.id = "ai-key";
   input.type = "password";
   input.autocomplete = "off";
-  input.value = key;
   input.addEventListener("input", () => {
-    key = input.value.trim();
+    keys[provider] = input.value.trim();
   });
-  const label = el("label", "font-medium", "Sua chave da Anthropic");
+  const label = el("label", "font-medium");
   label.htmlFor = input.id;
+  const billing = el("p", "mt-1 text-sm text-muted");
   const field = el("div", "");
-  field.append(
-    label,
-    input,
-    el(
-      "p",
-      "mt-1 text-sm text-muted",
-      "A chave some quando você fecha ou recarrega a página. O uso é cobrado na sua conta da Anthropic.",
-    ),
-  );
+  field.append(label, input, billing);
+  const privacy = el("p", "text-sm font-medium");
+
+  const showProvider = () => {
+    const { of, privacy: text } = PROVIDERS[provider];
+    label.textContent = `Sua chave ${of}`;
+    input.value = keys[provider];
+    billing.textContent = `A chave some quando você fecha ou recarrega a página. O uso conta na sua conta ${of} e pode ser cobrado.`;
+    privacy.textContent = text;
+  };
+  showProvider();
+  choice.addEventListener("change", () => {
+    provider = choice.value as Provider;
+    showProvider();
+  });
 
   const send = el("button", BUTTON, "Enviar e montar com IA");
   send.type = "button";
@@ -77,12 +98,13 @@ export function aiSection(
 
   send.addEventListener("click", async () => {
     send.disabled = true;
+    choice.disabled = true;
     error.hidden = true;
     status.textContent = "A IA está pensando. Pode levar até dois minutos.";
     // Outro arquivo ou o painel de vendas foi aberto enquanto a IA pensava: a resposta não serve mais.
     const stale = () => !box.isConnected || byId("summary").hidden;
     try {
-      const reply = await askAi(key, summary);
+      const reply = await askAi(provider, keys[provider], summary);
       if (stale()) return;
       onReply(reply);
       back.hidden = false;
@@ -98,6 +120,7 @@ export function aiSection(
       error.hidden = false;
     } finally {
       send.disabled = false;
+      choice.disabled = false;
     }
   });
   back.addEventListener("click", () => {
@@ -114,8 +137,9 @@ export function aiSection(
     el(
       "p",
       "text-sm text-muted",
-      "Só o texto abaixo e as instruções fixas do site. As linhas da planilha não vão. Confira se algum nome de coluna é sigiloso. A Anthropic pode guardar o pedido por 30 dias.",
+      "Só o texto abaixo e as instruções fixas do site. As linhas da planilha não vão. Confira se algum nome de coluna é sigiloso.",
     ),
+    privacy,
     preview,
   );
   const content = el("div", "mt-3 grid gap-4");
@@ -123,8 +147,9 @@ export function aiSection(
     el(
       "p",
       "",
-      "A IA (Claude, da Anthropic) escolhe os números e os gráficos. É opcional: o painel já funciona sem ela.",
+      "A IA escolhe os números e os gráficos. É opcional: o painel já funciona sem ela.",
     ),
+    company,
     sent,
     field,
     buttons,

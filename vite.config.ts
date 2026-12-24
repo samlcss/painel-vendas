@@ -3,9 +3,9 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
 
 // Só no build: em dev o Vite injeta scripts e estilos inline, que a CSP bloquearia.
-// connect-src: o único endereço para onde a página consegue enviar algo é o da IA opcional.
+// connect-src: a página só consegue enviar algo para os endereços da IA opcional.
 export const CSP =
-  "default-src 'self'; connect-src https://api.anthropic.com; object-src 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'self'; connect-src https://generativelanguage.googleapis.com https://api.openai.com https://api.anthropic.com; object-src 'none'; base-uri 'none'; form-action 'none'";
 
 const csp: Plugin = {
   name: "csp",

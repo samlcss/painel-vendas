@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
 
-// A Anthropic é simulada: nenhum teste gasta dinheiro nem usa chave de verdade.
+// As três empresas são simuladas: nenhum teste gasta dinheiro nem usa chave de verdade.
 const API = "https://api.anthropic.com/**";
 const KEY = "sk-ant-teste-falso";
 const CSV = [
@@ -45,15 +45,54 @@ const drop = (page: Page, content = CSV, name = "vendas.csv") =>
     mimeType: "text/csv",
     buffer: Buffer.from(content),
   });
+const GOOGLE = {
+  api: "https://generativelanguage.googleapis.com/**",
+  option: "google",
+  label: "Sua chave do Google",
+  key: "AQ.teste-falso",
+  header: ["x-goog-api-key", "AQ.teste-falso"],
+  offline: "Confira a internet",
+  sent: (body: Record<string, unknown>) => body.input,
+  ok: (plan: unknown, status = "completed") => ({
+    status,
+    steps: [
+      { type: "thought" },
+      {
+        type: "model_output",
+        content: [{ type: "text", text: JSON.stringify(plan) }],
+      },
+    ],
+  }),
+};
+const OPENAI = {
+  api: "https://api.openai.com/**",
+  option: "openai",
+  label: "Sua chave da OpenAI",
+  key: "sk-proj-teste-falso",
+  header: ["authorization", "Bearer sk-proj-teste-falso"],
+  offline: "Confira se a chave está certa e se a internet funciona",
+  sent: (body: Record<string, unknown>) => body.input,
+  ok: (plan: unknown, status = "completed") => ({
+    status,
+    output: [
+      { type: "reasoning" },
+      {
+        type: "message",
+        content: [{ type: "output_text", text: JSON.stringify(plan) }],
+      },
+    ],
+  }),
+};
 const send = (page: Page) =>
   page.getByRole("button", { name: "Enviar e montar com IA" });
 const titles = (page: Page) =>
   page.locator("#dashboard h3").filter({ hasNotText: "Destaques" });
 const AUTOMATIC = "Valor total por dia";
-async function openAi(page: Page, key = KEY) {
+async function openAi(page: Page, key = KEY, option = "anthropic") {
   await page.getByText("Ajustar", { exact: true }).click();
   await page.getByText("Montar com IA (opcional)").click();
-  await page.getByLabel("Sua chave da Anthropic").fill(key);
+  await page.getByLabel("Qual IA usar").selectOption(option);
+  await page.getByLabel(/^Sua chave d/).fill(key);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -165,6 +204,139 @@ for (const [name, status, body, text] of [
     await expect(send(page)).toBeEnabled();
   });
 
+for (const ai of [GOOGLE, OPENAI]) {
+  test(`${ai.option}: envia só o texto da tela e monta o painel`, async ({
+    page,
+  }) => {
+    const requests: { body: string; key?: string }[] = [];
+    await page.route(ai.api, async (route) => {
+      const request = route.request();
+      requests.push({
+        body: request.postData() ?? "",
+        key: request.headers()[ai.header[0]],
+      });
+      await reply(route, 200, ai.ok(PLAN));
+    });
+    await openAi(page, ai.key, ai.option);
+    const shown = await page
+      .getByRole("region", { name: "O que será enviado" })
+      .textContent();
+    await send(page).click();
+    await expect(titles(page).first()).toHaveText(
+      "Média de nota cliente por cidade",
+    );
+    expect(requests).toHaveLength(1);
+    expect(requests[0].key).toBe(ai.header[1]);
+    const body = JSON.parse(requests[0].body);
+    expect(ai.sent(body)).toBe(shown);
+    expect(body.store).toBe(false);
+    for (const value of ["Recife", "Natal", "LOJA", "SITE", "100", "05/12"])
+      expect(requests[0].body).not.toContain(value);
+  });
+
+  for (const [name, status, body, text] of [
+    [
+      "resposta cortada",
+      200,
+      ai.ok(PLAN, "incomplete"),
+      "não conseguiu montar",
+    ],
+    ["resposta vazia", 200, null, "não conseguiu montar"],
+    ["limite de uso", 429, failure("x", "slow down"), "Espere um minuto"],
+    ["fora do ar", 503, failure("x", "busy"), "está com problema agora"],
+    ["chave errada", 401, failure("x", "bad key"), "não aceitou essa chave"],
+  ] as const)
+    test(`${ai.option}, ${name}: explica e mantém o painel`, async ({
+      page,
+    }) => {
+      await page.route(ai.api, (route) => reply(route, status, body));
+      await openAi(page, ai.key, ai.option);
+      await send(page).click();
+      await expect(
+        page.getByRole("alert").filter({ hasText: text }),
+      ).toBeVisible();
+      await expect(titles(page).first()).toHaveText(AUTOMATIC);
+    });
+
+  test(`${ai.option}: sem internet e demora têm mensagens diferentes`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.route(ai.api, (route) => route.abort());
+    await openAi(page, ai.key, ai.option);
+    await send(page).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: ai.offline }),
+    ).toBeVisible();
+
+    await page.unroute(ai.api);
+    let requests = 0;
+    await page.route(ai.api, () => {
+      requests++; // nunca responde
+    });
+    const asked = page.waitForRequest(ai.api);
+    await send(page).click();
+    await asked;
+    await page.clock.runFor(121_000);
+    await expect(
+      page.getByRole("alert").filter({ hasText: "demorou demais" }),
+    ).toBeVisible();
+    expect(requests).toBe(1);
+  });
+}
+
+// Formatos copiados de respostas reais: o Google manda uma lista e usa 400 para chave errada.
+for (const [name, ai, status, body, text] of [
+  [
+    "Google com chave errada",
+    GOOGLE,
+    400,
+    [
+      {
+        error: {
+          message: "API key not valid.",
+          details: [{ reason: "API_KEY_INVALID" }],
+        },
+      },
+    ],
+    "O Google não aceitou essa chave",
+  ],
+  [
+    "Google recusa por outro motivo",
+    GOOGLE,
+    400,
+    [{ error: { message: "Bad schema" } }],
+    "O Google recusou o pedido (erro 400): Bad schema",
+  ],
+  [
+    "OpenAI sem crédito",
+    OPENAI,
+    429,
+    { error: { message: "No credit", code: "insufficient_quota" } },
+    "A OpenAI recusou o pedido (erro 429): No credit",
+  ],
+] as const)
+  test(`${name}: diz o motivo`, async ({ page }) => {
+    await page.route(ai.api, (route) => reply(route, status, body));
+    await openAi(page, ai.key, ai.option);
+    await send(page).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: text }),
+    ).toBeVisible();
+  });
+
+test("trocar de IA troca a chave e o aviso, sem misturar as empresas", async ({
+  page,
+}) => {
+  await openAi(page, GOOGLE.key, "google");
+  await expect(page.getByText("No plano grátis, o Google")).toBeVisible();
+  await page.getByLabel("Qual IA usar").selectOption("openai");
+  await expect(page.getByLabel(OPENAI.label)).toHaveValue("");
+  await expect(page.getByText("No plano grátis, o Google")).toBeHidden();
+  await page.getByLabel("Qual IA usar").selectOption("google");
+  await expect(page.getByLabel(GOOGLE.label)).toHaveValue(GOOGLE.key);
+});
+
 test("IA que não responde: um pedido só, e a mensagem não culpa a internet", async ({
   page,
 }) => {
@@ -199,7 +371,7 @@ test("planilha sem cabeçalho: a IA fica desligada e explica", async ({
   await page.getByText("Montar com IA (opcional)").click();
   await expect(page.getByText("a IA fica desligada aqui")).toBeVisible();
   await expect(send(page)).toHaveCount(0);
-  await expect(page.getByLabel("Sua chave da Anthropic")).toHaveCount(0);
+  await expect(page.getByLabel(/^Sua chave d/)).toHaveCount(0);
 });
 
 test("sem internet: explica e mantém o painel", async ({ page }) => {
@@ -262,7 +434,7 @@ test("mudar o papel de uma coluna mantém a chave e atualiza o texto enviado", a
   ).toContainText('"nome":"Nota cliente","papel":"texto"');
 });
 
-test("acessível, e a CSP libera só a Anthropic", async ({ page }) => {
+test("acessível, e a CSP libera só as três IAs", async ({ page }) => {
   await openAi(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
@@ -272,6 +444,6 @@ test("acessível, e a CSP libera só a Anthropic", async ({ page }) => {
     page.locator('meta[http-equiv="Content-Security-Policy"]'),
   ).toHaveAttribute(
     "content",
-    /connect-src https:\/\/api\.anthropic\.com; object-src/,
+    /connect-src https:\/\/generativelanguage\.googleapis\.com https:\/\/api\.openai\.com https:\/\/api\.anthropic\.com; object-src/,
   );
 });

@@ -79,17 +79,19 @@ arquivo → leitura → perfil das colunas → plano → cálculos → tela
 
 Em "Ajustar" → "Montar com IA (opcional)". O painel funciona inteiro sem ela.
 
-1. Confira o texto que será enviado. Ele aparece inteiro na tela.
-2. Cole a sua chave da Anthropic e clique em "Enviar e montar com IA".
+1. Escolha a IA: Google (Gemini), OpenAI (ChatGPT) ou Anthropic (Claude).
+2. Confira o texto que será enviado. Ele aparece inteiro na tela. Cole a sua chave dessa empresa e clique em "Enviar e montar com IA".
 3. O painel muda. "Voltar ao painel automático" desfaz.
 
-- **O que vai:** nome, papel, quantidade de valores diferentes e de vazios de cada coluna, se é em reais, em % ou de tempo, e o número de linhas. **Nenhuma linha e nenhum valor da planilha.** A Anthropic pode guardar o pedido por 30 dias.
+- **O que vai:** nome, papel, quantidade de valores diferentes e de vazios de cada coluna, se é em reais, em % ou de tempo, e o número de linhas. **Nenhuma linha e nenhum valor da planilha.** OpenAI e Anthropic podem guardar o pedido por 30 dias.
+- **Google grátis:** o Google pode usar o texto enviado para melhorar os produtos dele, e pessoas podem ler. No plano pago, não usa para isso. A tela avisa.
 - **A chave** fica só na memória da página e some ao fechar ou recarregar. O uso é cobrado na conta de quem é dono da chave.
 - **A resposta** é uma lista de colunas e contas, em formato fixo. Passa pela mesma validação das regras e por outras (sem gráfico repetido, sem somar preço ou nota). Nenhum texto da IA aparece na tela, e nada que ela manda é executado.
 - **Planilha sem cabeçalho:** a primeira linha de dados viraria nome de coluna. Se ela tem CPF, CNPJ, telefone, e-mail, data ou valor, a IA fica desligada. Uma linha só com nomes de pessoas não é percebida: confira o texto antes de enviar.
 - **Se falhar** (chave errada, sem crédito, sem internet, demora de mais de 2 minutos), o painel continua como estava. O site nunca repete o pedido sozinho, porque cada um pode ser cobrado.
 - **Limite:** sem ver os valores, a IA escolhe melhor o que mostrar, mas não muda as contas nem filtra linhas.
 - Mudar o papel de uma coluna em "Ajustar" volta ao painel automático.
+- **Testes:** os automáticos simulam as três empresas. Nenhum gasta dinheiro nem usa chave de verdade.
 
 O código fica em `src/plano/ia.ts` (pedido e validação) e `src/painel/ia-tela.ts` (tela).
 
@@ -198,12 +200,12 @@ Com o painel de vendas aberto, o bloco **"Comparar com outro arquivo"** aceita a
 
 ## Tecnologias
 
-TypeScript + Vite, Tailwind CSS, Papa Parse, read-excel-file e fflate (`.xlsx`), Apache ECharts, SDK da Anthropic (IA opcional), Biome, Vitest, Playwright (com axe para acessibilidade).
+TypeScript + Vite, Tailwind CSS, Papa Parse, read-excel-file e fflate (`.xlsx`), Apache ECharts, SDK da Anthropic (IA opcional; Google e OpenAI usam `fetch`), Biome, Vitest, Playwright (com axe para acessibilidade).
 Nomes e cores ficam só em `src/config.ts`.
 
 ## Segurança
 
-- A página tem CSP `default-src 'self'`. O único endereço externo liberado é `https://api.anthropic.com`, usado só quando a pessoa clica para enviar à IA.
+- A página tem CSP `default-src 'self'`. Os únicos endereços externos liberados são os das três IAs (`generativelanguage.googleapis.com`, `api.openai.com` e `api.anthropic.com`), usados só quando a pessoa clica para enviar à IA.
 - Nenhum script, fonte ou CSS de fora. Tudo é empacotado pelo Vite.
 - Nunca commite planilha real. A pasta `amostras/` está no `.gitignore`.
 

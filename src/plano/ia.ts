@@ -11,7 +11,38 @@ import {
 import { monthsOrDays } from "./regras.ts";
 
 // IA opcional: recebe só o resumo das colunas e devolve um plano, no mesmo formato das regras.
-export const MODEL = "claude-opus-5-6";
+// "key" evita mandar a chave de uma empresa para outra por engano.
+export const PROVIDERS = {
+  google: {
+    label: "Google (Gemini)",
+    name: "O Google",
+    of: "do Google",
+    model: "gemini-3.8-flash",
+    key: /^(?!sk-)[\w.-]+$/,
+    keyHint: 'ela não começa com "sk-"',
+    privacy:
+      "No plano grátis, o Google pode usar esse texto para melhorar os produtos dele, e pessoas podem ler. No plano pago, não usa para isso.",
+  },
+  openai: {
+    label: "OpenAI (ChatGPT)",
+    name: "A OpenAI",
+    of: "da OpenAI",
+    model: "gpt-6.2-sol",
+    key: /^sk-(?!ant-)[\w-]+$/,
+    keyHint: 'ela começa com "sk-", sem "ant" depois',
+    privacy: "A OpenAI pode guardar o pedido por 30 dias.",
+  },
+  anthropic: {
+    label: "Anthropic (Claude)",
+    name: "A Anthropic",
+    of: "da Anthropic",
+    model: "claude-opus-5-6",
+    key: /^sk-ant-[\w-]+$/,
+    keyHint: 'ela começa com "sk-ant-"',
+    privacy: "A Anthropic pode guardar o pedido por 30 dias.",
+  },
+} as const;
+export type Provider = keyof typeof PROVIDERS;
 
 const ROLE_NAMES: Record<Role, string> = {
   sum: "somar",
@@ -115,12 +146,161 @@ export class AiError extends Error {}
 
 const TRY_AGAIN = "A IA não conseguiu montar um painel. Tente de novo.";
 
-export async function askAi(key: string, summary: string): Promise<unknown> {
-  if (!/^sk-ant-[\w-]+$/.test(key))
+const TOO_SLOW =
+  "A IA demorou demais e eu parei de esperar. Esse pedido pode ter sido cobrado. Tente de novo mais tarde.";
+const OFFLINE =
+  "Não consegui falar com a IA. Confira a internet e tente de novo.";
+const TIMEOUT = 120_000;
+const MAX_TOKENS = 16_000;
+
+export async function askAi(
+  provider: Provider,
+  key: string,
+  summary: string,
+): Promise<unknown> {
+  const { of, key: format, keyHint } = PROVIDERS[provider];
+  if (!format.test(key))
     throw new AiError(
-      'Essa chave não parece ser da Anthropic: ela começa com "sk-ant-". Copie de novo e cole aqui.',
+      `Essa chave não parece ser ${of}: ${keyHint}. Copie de novo e cole aqui.`,
     );
-  // Só baixa a biblioteca de quem usa a IA.
+  const ask = { google: askGoogle, openai: askOpenAi, anthropic: askAnthropic };
+  const text = await ask[provider](key, summary);
+  try {
+    return JSON.parse(text ?? "");
+  } catch {
+    throw new AiError(TRY_AGAIN);
+  }
+}
+
+// null: a IA recusou ou parou no meio.
+async function askGoogle(key: string, summary: string): Promise<string | null> {
+  const reply = await post(
+    "google",
+    "https://generativelanguage.googleapis.com/v1beta/interactions",
+    { "x-goog-api-key": key },
+    {
+      model: PROVIDERS.google.model,
+      system_instruction: INSTRUCTIONS,
+      input: summary,
+      store: false,
+      generation_config: { max_output_tokens: MAX_TOKENS },
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: SCHEMA,
+      },
+    },
+  );
+  if (reply?.status !== "completed") return null;
+  return textOf(reply.steps, "model_output", "text");
+}
+
+async function askOpenAi(key: string, summary: string): Promise<string | null> {
+  const reply = await post(
+    "openai",
+    "https://api.openai.com/v1/responses",
+    { authorization: `Bearer ${key}` },
+    {
+      model: PROVIDERS.openai.model,
+      instructions: INSTRUCTIONS,
+      input: summary,
+      store: false,
+      max_output_tokens: MAX_TOKENS,
+      reasoning: { effort: "medium" },
+      text: {
+        format: {
+          type: "json_schema",
+          name: "painel",
+          strict: true,
+          schema: SCHEMA,
+        },
+      },
+    },
+  );
+  if (reply?.status !== "completed") return null;
+  return textOf(reply.output, "message", "output_text");
+}
+
+type Block = { type?: string; text?: string };
+type Item = { type?: string; content?: Block[] };
+type Reply = { status?: string; steps?: Item[]; output?: Item[] } | null;
+
+function textOf(items: Item[] | undefined, item: string, block: string) {
+  const answer = items?.findLast(({ type }) => type === item);
+  return (
+    answer?.content
+      ?.filter(({ type }) => type === block)
+      .map(({ text }) => text)
+      .join("") ?? null
+  );
+}
+
+// Um pedido só, sem repetir: cada um pode ser cobrado.
+async function post(
+  provider: Provider,
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+): Promise<Reply> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT);
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    if (!response.ok) throw refused(provider, response.status, text);
+    return JSON.parse(text);
+  } catch (error) {
+    if (error instanceof AiError) throw error;
+    if (error instanceof SyntaxError) throw new AiError(TRY_AGAIN);
+    if (controller.signal.aborted) throw new AiError(TOO_SLOW);
+    // Com chave errada, a resposta da OpenAI vem sem CORS: para o navegador, é igual a estar sem internet.
+    throw new AiError(
+      provider === "openai"
+        ? "Não consegui falar com a OpenAI. Confira se a chave está certa e se a internet funciona, e tente de novo."
+        : OFFLINE,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// "body" é o texto do erro: as três empresas usam { error: { message } }, e o Google põe numa lista.
+function refused(provider: Provider, status: number, body: string): AiError {
+  const { name } = PROVIDERS[provider];
+  // O Google responde 400 para chave errada.
+  if (status === 401 || body.includes("API_KEY_INVALID"))
+    return new AiError(
+      `${name} não aceitou essa chave. Confira se copiou inteira e se ela ainda está ativa. Se acabou de criar, espere um minuto.`,
+    );
+  // A OpenAI também usa 429 para falta de crédito: esperar não resolve.
+  if (status === 429 && !body.includes("insufficient_quota"))
+    return new AiError(
+      "Sua conta chegou ao limite de uso por enquanto. Espere um minuto e tente de novo. Se continuar, pode ser o limite do dia.",
+    );
+  if (status >= 500)
+    return new AiError(
+      "O serviço da IA está com problema agora. Tente de novo daqui a pouco.",
+    );
+  // Falta de crédito, chave sem permissão, pedido recusado: só a empresa sabe o motivo.
+  let reason: unknown;
+  try {
+    reason = [JSON.parse(body)].flat()[0]?.error?.message;
+  } catch {}
+  return new AiError(
+    `${name} recusou o pedido (erro ${status}): ${reason ?? "sem explicação"}`,
+  );
+}
+
+async function askAnthropic(
+  key: string,
+  summary: string,
+): Promise<string | null> {
+  // Só baixa a biblioteca de quem usa a Anthropic.
   const sdk = await import("@anthropic-ai/sdk").catch(() => {
     throw new AiError(
       "Não consegui carregar a parte da IA. Confira a internet e tente de novo.",
@@ -130,12 +310,12 @@ export async function askAi(key: string, summary: string): Promise<unknown> {
     const client = new sdk.default({
       apiKey: key,
       dangerouslyAllowBrowser: true, // a chave é da própria pessoa e só existe nesta página
-      timeout: 120_000,
+      timeout: TIMEOUT,
       maxRetries: 0, // cada pedido pode ser cobrado: tentar de novo é escolha da pessoa
     });
     const response = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: 16_000,
+      model: PROVIDERS.anthropic.model,
+      max_tokens: MAX_TOKENS,
       system: INSTRUCTIONS,
       messages: [{ role: "user", content: summary }],
       output_config: {
@@ -147,39 +327,13 @@ export async function askAi(key: string, summary: string): Promise<unknown> {
       fallbacks: "default",
     });
     const text = response.content.findLast((block) => block.type === "text");
-    if (response.stop_reason !== "end_turn" || !text)
-      throw new AiError(TRY_AGAIN);
-    return JSON.parse(text.text);
+    return response.stop_reason === "end_turn" && text ? text.text : null;
   } catch (error) {
-    if (error instanceof AiError) throw error;
-    if (error instanceof SyntaxError) throw new AiError(TRY_AGAIN);
-    if (error instanceof sdk.AuthenticationError)
-      throw new AiError(
-        "A Anthropic não aceitou essa chave. Confira se copiou inteira e se ela ainda está ativa.",
-      );
-    if (error instanceof sdk.RateLimitError)
-      throw new AiError(
-        "Sua conta chegou ao limite de uso por enquanto. Espere um minuto e tente de novo.",
-      );
-    if (error instanceof sdk.InternalServerError)
-      throw new AiError(
-        "O serviço da Anthropic está com problema agora. Tente de novo daqui a pouco.",
-      );
     if (error instanceof sdk.APIConnectionTimeoutError)
-      throw new AiError(
-        "A IA demorou demais e eu parei de esperar. Esse pedido pode ter sido cobrado. Tente de novo mais tarde.",
-      );
-    if (error instanceof sdk.APIConnectionError)
-      throw new AiError(
-        "Não consegui falar com a Anthropic. Confira a internet e tente de novo.",
-      );
-    // Falta de crédito, chave sem permissão, pedido recusado: só a Anthropic sabe o motivo.
-    if (error instanceof sdk.APIError) {
-      const body = error.error as { error?: { message?: string } } | undefined;
-      throw new AiError(
-        `A Anthropic recusou o pedido (erro ${error.status}): ${body?.error?.message ?? "sem explicação"}`,
-      );
-    }
+      throw new AiError(TOO_SLOW);
+    if (error instanceof sdk.APIConnectionError) throw new AiError(OFFLINE);
+    if (error instanceof sdk.APIError)
+      throw refused("anthropic", error.status, JSON.stringify(error.error));
     throw error;
   }
 }
