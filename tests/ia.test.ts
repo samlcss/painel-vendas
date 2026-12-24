@@ -108,6 +108,15 @@ describe("resposta da IA", () => {
     });
   });
 
+  it("respeita dia ou mês quando a pessoa pediu", () => {
+    const { charts } = planFromAi(
+      { cards: [SUM], charts: [{ ...line(1), step: "month" }] },
+      columns,
+      true,
+    );
+    expect(charts).toEqual([{ ...line(1), step: "month" }]);
+  });
+
   it("descarta o que daria número errado ou gráfico inútil", () => {
     const plan = planFromAi(
       {

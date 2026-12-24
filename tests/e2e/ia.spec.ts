@@ -4,6 +4,7 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 // As três empresas são simuladas: nenhum teste gasta dinheiro nem usa chave de verdade.
 const API = "https://api.anthropic.com/**";
 const KEY = "sk-ant-teste-falso";
+const REQUEST = "a nota média por cidade";
 const CSV = [
   "data;cidade;canal;valor;nota_cliente",
   "05/12/2026;Recife;LOJA;100,00;5",
@@ -12,6 +13,8 @@ const CSV = [
 ].join("\r\n");
 const NOTE = { kind: "avg", column: 4 };
 const PLAN = {
+  filters: [] as unknown[],
+  missing: "",
   cards: [NOTE, { kind: "sum", column: 3 }],
   charts: [{ kind: "bar", by: 1, metric: NOTE }],
 };
@@ -84,15 +87,16 @@ const OPENAI = {
   }),
 };
 const send = (page: Page) =>
-  page.getByRole("button", { name: "Enviar e montar com IA" });
+  page.getByRole("button", { name: "Enviar pedido" });
 const titles = (page: Page) =>
   page.locator("#dashboard h3").filter({ hasNotText: "Destaques" });
 const AUTOMATIC = "Valor total por dia";
 async function openAi(page: Page, key = KEY, option = "anthropic") {
   await page.getByText("Ajustar", { exact: true }).click();
-  await page.getByText("Montar com IA (opcional)").click();
+  await page.getByText("Pedir à IA (opcional)").click();
   await page.getByLabel("Qual IA usar").selectOption(option);
   await page.getByLabel(/^Sua chave d/).fill(key);
+  await page.getByLabel("O que você quer ver?").fill(REQUEST);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -116,6 +120,7 @@ test("só envia depois do clique, e só o texto que está na tela", async ({
   const shown = await page
     .getByRole("region", { name: "O que será enviado" })
     .textContent();
+  expect(shown).toMatch(/Pedido da pessoa: a nota média por cidade$/);
   expect(requests).toEqual([]);
 
   await send(page).click();
@@ -190,7 +195,7 @@ for (const [name, status, body, text] of [
     "plano que não serve",
     200,
     message({ cards: [], charts: [] }),
-    "não serve para esta planilha",
+    "não achou nesta planilha o que você pediu",
   ],
 ] as const)
   test(`${name}: explica e mantém o painel`, async ({ page }) => {
@@ -243,7 +248,7 @@ for (const ai of [GOOGLE, OPENAI]) {
     ],
     ["resposta vazia", 200, null, "não conseguiu montar"],
     ["limite de uso", 429, failure("x", "slow down"), "Espere um minuto"],
-    ["fora do ar", 503, failure("x", "busy"), "está com problema agora"],
+    ["fora do ar", 503, failure("x", "busy"), "(erro 503): busy"],
     ["chave errada", 401, failure("x", "bad key"), "não aceitou essa chave"],
   ] as const)
     test(`${ai.option}, ${name}: explica e mantém o painel`, async ({
@@ -325,6 +330,84 @@ for (const [name, ai, status, body, text] of [
     ).toBeVisible();
   });
 
+test("pedido com filtro: o site calcula, e o painel diz qual parte está valendo", async ({
+  page,
+}) => {
+  const plan = {
+    ...PLAN,
+    cards: [NOTE],
+    charts: [{ kind: "bar", by: 2, step: null, metric: NOTE }],
+    filters: [{ column: 1, exclude: false, forms: ["recife"] }],
+    missing: "<b>previsão</b> do mês que vem.",
+  };
+  await page.route(GOOGLE.api, (route) => reply(route, 200, GOOGLE.ok(plan)));
+  await openAi(page, GOOGLE.key, "google");
+  await send(page).click();
+  await expect(titles(page).first()).toHaveText(
+    "Média de nota cliente por canal",
+  );
+  // Conferido à mão: só Recife, (5 + 4) / 2 = 4,5.
+  await expect(
+    page.locator('#dashboard p:text-is("Média de nota cliente") + p'),
+  ).toHaveText("4,5");
+  await expect(page.getByText("Só Cidade: Recife.")).toBeVisible();
+  // O texto da IA aparece como texto, nunca como HTML.
+  await expect(
+    page.getByText("Não deu para fazer tudo: <b>previsão</b> do mês que vem."),
+  ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Voltar ao painel automático" })
+    .click();
+  await expect(titles(page).first()).toHaveText(AUTOMATIC);
+  await expect(page.getByText("Só Cidade: Recife.")).toHaveCount(0);
+});
+
+test("pedido que só precisa de um número: abre sem gráfico", async ({
+  page,
+}) => {
+  await page.route(GOOGLE.api, (route) =>
+    reply(route, 200, GOOGLE.ok({ ...PLAN, cards: [NOTE], charts: [] })),
+  );
+  await openAi(page, GOOGLE.key, "google");
+  await send(page).click();
+  await expect(page.getByText("Painel montado pela IA.")).toBeVisible();
+  await expect(titles(page)).toHaveCount(0);
+});
+
+test("valor que não existe: mostra os que existem e mantém o painel", async ({
+  page,
+}) => {
+  const filters = [{ column: 1, exclude: false, forms: ["Olinda"] }];
+  await page.route(GOOGLE.api, (route) =>
+    reply(route, 200, GOOGLE.ok({ ...PLAN, filters })),
+  );
+  await openAi(page, GOOGLE.key, "google");
+  await send(page).click();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: 'Não achei "Olinda" na coluna "Cidade". Ela tem: Recife, Natal.',
+    }),
+  ).toBeVisible();
+  await expect(titles(page).first()).toHaveText(AUTOMATIC);
+});
+
+test("sem escrever o pedido, nada é enviado", async ({ page }) => {
+  let requests = 0;
+  await page.route(GOOGLE.api, (route) => {
+    requests++;
+    return route.abort();
+  });
+  await openAi(page, GOOGLE.key, "google");
+  await page.getByLabel("O que você quer ver?").fill("  ");
+  await send(page).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Escreva primeiro" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("O que você quer ver?")).toBeFocused();
+  expect(requests).toBe(0);
+});
+
 test("trocar de IA troca a chave e o aviso, sem misturar as empresas", async ({
   page,
 }) => {
@@ -368,7 +451,7 @@ test("planilha sem cabeçalho: a IA fica desligada e explica", async ({
   );
   await expect(page.locator("#file-name")).toHaveText("sem_cabecalho.csv");
   await page.getByText("Ajustar", { exact: true }).click();
-  await page.getByText("Montar com IA (opcional)").click();
+  await page.getByText("Pedir à IA (opcional)").click();
   await expect(page.getByText("a IA fica desligada aqui")).toBeVisible();
   await expect(send(page)).toHaveCount(0);
   await expect(page.getByLabel(/^Sua chave d/)).toHaveCount(0);
@@ -427,7 +510,7 @@ test("mudar o papel de uma coluna mantém a chave e atualiza o texto enviado", a
 }) => {
   await openAi(page);
   await page.getByLabel("Nota cliente").selectOption("text");
-  await page.getByText("Montar com IA (opcional)").click();
+  await page.getByText("Pedir à IA (opcional)").click();
   await expect(page.getByLabel("Sua chave da Anthropic")).toHaveValue(KEY);
   await expect(
     page.getByRole("region", { name: "O que será enviado" }),

@@ -100,6 +100,7 @@ export function showGeneric(
   warning: string, // o que ficou fora das contas ("" se nada)
   focus: boolean, // ao abrir o arquivo; numa mudança em "Ajustar" o foco fica onde está
   original?: Table, // a planilha como veio, se os meses estavam em colunas
+  filter = "", // que parte da planilha está no painel ("" se inteira)
 ): void {
   hideDashboard();
   const { rows } = result;
@@ -264,7 +265,7 @@ export function showGeneric(
           const canvas = area.querySelector("canvas");
           return canvas ? [{ title: name, canvas }] : [];
         }),
-        extraLines: sentences,
+        extraLines: filter === "" ? sentences : [filter, ...sentences],
       },
       colors,
     );
@@ -476,8 +477,13 @@ export function showGeneric(
         .map((column) => `${column.name} (${count(column.unreadable)})`)
         .join(", ")}.`,
     );
-  note.hidden = notes.length === 0;
+  note.hidden = notes.length === 0 && filter === "";
   note.textContent = notes.join(" ");
+  // Total de uma parte lido como total da planilha é um erro grave: precisa aparecer.
+  if (filter !== "")
+    note.prepend(
+      el("strong", "block break-words text-base text-foreground", filter),
+    );
 
   from.addEventListener("change", render);
   to.addEventListener("change", render);

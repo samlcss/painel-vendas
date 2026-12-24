@@ -18,7 +18,7 @@ As etapas 10 e 11 da seção 8 descrevem a mudança.
 - Tudo roda **no navegador**. Não existe backend, banco nem servidor.
 - O site fica no **GitHub Pages**.
 - **As linhas da planilha nunca saem do computador da pessoa.**
-- **Única exceção de rede:** a IA opcional. Vem desligada. Envia só o resumo das colunas, e a pessoa vê o que será enviado antes.
+- **Única exceção de rede:** a IA opcional. Vem desligada. Envia só o resumo das colunas e o pedido que a pessoa escreveu, e ela vê o que será enviado antes.
 - Os arquivos **não são guardados**. Fechou a página, os dados somem.
 - O site é **grátis** e funciona inteiro sem IA. Quem liga a IA usa a própria chave e paga o próprio uso.
 - **Nunca** coloque uma chave de API no código, nos testes ou no repositório.
@@ -185,7 +185,7 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 | 8 | **Exportar o painel**: imagem (PNG) e PDF (pela impressão do navegador), sem biblioteca nova e sem rede. | Usuário baixa a imagem e salva o PDF e aprova o resultado. |
 | 9 | **Comparar dois arquivos**: segundo CSV (período anterior) dentro do painel, números com variação %, gráfico por dia alinhado pelo dia do período e canais lado a lado; entra na imagem e no PDF. | Usuário compara dois arquivos e aprova o resultado. |
 | 10 | **Qualquer planilha**: leitura de `.xlsx`, perfil das colunas, plano por regras e painel geral que abre sozinho. | Usuário solta planilhas de assuntos diferentes e entende o painel sem mexer em nada. |
-| 11 | **IA opcional** (Google, OpenAI ou Anthropic): em "Ajustar", com a chave da própria pessoa, só na memória da página. Envia só o resumo das colunas e recebe um plano, que passa pela mesma validação das regras. | Usuário testa com a própria chave. |
+| 11 | **IA opcional** (Google, OpenAI ou Anthropic): em "Ajustar", com a chave da própria pessoa, só na memória da página. Envia só o resumo das colunas e o pedido que a pessoa escreveu ("o que você quer ver?"), e recebe um plano, que passa pela mesma validação das regras. Os filtros são procurados na planilha pelo site, no navegador. | Usuário testa com a própria chave. |
 
 > **Nota sobre o Pages:** o repositório é **público** e o Pages está ligado. Tudo que for enviado ao GitHub fica visível para qualquer pessoa.
 
@@ -208,6 +208,7 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
   5. O construtor abre o pull request com `gh`. A descrição traz só: o que a etapa faz e como testar. A análise da revisão (concordo / não concordo) fica só no chat, no passo 3, e não vai para o pull request.
   6. O usuário aprova e faz o merge (pelo GitHub mobile). O construtor **nunca** faz merge.
 - **Uma revisão por etapa**, não por arquivo.
+- **Versões**: padrão 1.0.0 no `package.json` e no `CHANGELOG.md`. Funcionalidade nova aumenta o número do meio; correção, o último. Depois do merge, marque a versão com uma tag (`v1.1.0`).
 
 ---
 

@@ -23,10 +23,12 @@ import { hideDashboard } from "./painel/pecas.ts";
 import { showDashboard } from "./painel/tela.ts";
 import { type Table, unpivotPeriods } from "./perfil/meses.ts";
 import { type Column, profileColumns, type Role } from "./perfil/perfil.ts";
+import { applyFilters } from "./plano/filtro.ts";
 import {
   AiError,
   columnSummary,
   headerLooksLikeData,
+  missingText,
   planFromAi,
 } from "./plano/ia.ts";
 import { type DashboardPlan, validatePlan } from "./plano/plano.ts";
@@ -124,14 +126,20 @@ function showPanel(
       : cancelledWarning(removed, columns[suggested.value]);
   const opened = table !== original; // meses em colunas viraram linhas
   const plan = validatePlan(planByRules(columns, table.rows), columns);
-  const draw = (chosen: DashboardPlan, note: string, focus: boolean) =>
+  const draw = (
+    chosen: DashboardPlan,
+    note: string,
+    focus: boolean,
+    part = { columns, rows: table.rows, text: "" },
+  ) =>
     showGeneric(
-      { ...result, ...table },
-      columns,
+      { ...result, ...table, rows: part.rows },
+      part.columns,
       chosen,
       note,
       focus,
       opened ? original : undefined,
+      part.text,
     );
   renderAdjust(
     result,
@@ -146,15 +154,17 @@ function showPanel(
           ? null
           : columnSummary(columns, opened ? null : rows.length),
         (reply) => {
-          const chosen = planFromAi(reply, columns, !opened);
-          if (
-            chosen.cards.length === 0 ||
-            (chosen.charts.length === 0 && plan.charts.length > 0)
-          )
+          const { filters } = (reply ?? {}) as { filters?: unknown };
+          const part = applyFilters(filters, columns, table.rows);
+          const chosen = planFromAi(reply, part.columns, !opened);
+          const missing = missingText(reply, chosen);
+          if (chosen.cards.length === 0)
             throw new AiError(
-              "A IA respondeu, mas o painel dela não serve para esta planilha. Tente de novo.",
+              missing ||
+                "A IA não achou nesta planilha o que você pediu. Escreva de outro jeito e tente de novo.",
             );
-          draw(chosen, `Painel montado pela IA. ${warning}`.trim(), true);
+          const note = ["Painel montado pela IA.", missing, warning];
+          draw(chosen, note.filter(Boolean).join(" "), true, part);
         },
         () => draw(plan, warning, true),
       ),

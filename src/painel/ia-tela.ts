@@ -1,5 +1,12 @@
 import { byId, el } from "../dom.ts";
-import { AiError, askAi, PROVIDERS, type Provider } from "../plano/ia.ts";
+import {
+  AiError,
+  askAi,
+  MAX_REQUEST,
+  PROVIDERS,
+  type Provider,
+  withRequest,
+} from "../plano/ia.ts";
 
 // Só na memória da página: fechou ou recarregou, sumiu. Nunca vai para o localStorage.
 // Uma chave por empresa: trocar de IA não pode mandar a chave de uma para a outra.
@@ -9,13 +16,14 @@ const keys: Record<Provider, string> = {
   anthropic: "",
 };
 let provider: Provider = "google";
+let request = "";
 
 const BUTTON =
   "rounded-xl border border-primary px-3 py-1.5 text-primary disabled:opacity-60";
 
-// "Montar com IA", dentro de "Ajustar". Recolhido: o cliente final não precisa disto.
+// "Pedir à IA", dentro de "Ajustar". Recolhido: o cliente final não precisa disto.
 export function aiSection(
-  summary: string | null, // o texto exato que será enviado; null: a planilha parece não ter cabeçalho
+  summary: string | null, // o resumo das colunas; null: a planilha parece não ter cabeçalho
   onReply: (reply: unknown) => void, // lança AiError se não der para desenhar
   onRules: () => void,
 ): HTMLElement {
@@ -24,7 +32,7 @@ export function aiSection(
     el(
       "summary",
       "cursor-pointer font-medium text-primary",
-      "Montar com IA (opcional)",
+      "Pedir à IA (opcional)",
     ),
   );
   if (summary === null) {
@@ -40,7 +48,6 @@ export function aiSection(
   const preview = el(
     "pre",
     "mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-background p-3 text-xs",
-    summary,
   );
   preview.tabIndex = 0; // rola pelo teclado
   preview.setAttribute("role", "region");
@@ -57,6 +64,31 @@ export function aiSection(
   choiceLabel.htmlFor = choice.id;
   const company = el("div", "");
   company.append(choiceLabel, choice);
+
+  const wish = el("textarea", FIELD.replace("max-w-md", "max-w-2xl"));
+  wish.id = "ai-request";
+  wish.rows = 3;
+  wish.maxLength = MAX_REQUEST;
+  wish.value = request;
+  const wishLabel = el("label", "font-medium", "O que você quer ver?");
+  wishLabel.htmlFor = wish.id;
+  const example = el(
+    "p",
+    "mt-1 text-sm text-muted",
+    "Exemplo: a média de salário por departamento, só do turno da noite.",
+  );
+  example.id = "ai-example";
+  wish.setAttribute("aria-describedby", example.id);
+  const wishField = el("div", "");
+  wishField.append(wishLabel, wish, example);
+  const showRequest = () => {
+    preview.textContent = withRequest(summary, request);
+  };
+  showRequest();
+  wish.addEventListener("input", () => {
+    request = wish.value;
+    showRequest();
+  });
 
   const input = el("input", FIELD);
   input.id = "ai-key";
@@ -85,7 +117,7 @@ export function aiSection(
     showProvider();
   });
 
-  const send = el("button", BUTTON, "Enviar e montar com IA");
+  const send = el("button", BUTTON, "Enviar pedido");
   send.type = "button";
   const back = el("button", BUTTON, "Voltar ao painel automático");
   back.type = "button";
@@ -97,6 +129,12 @@ export function aiSection(
   error.hidden = true;
 
   send.addEventListener("click", async () => {
+    if (request.trim() === "") {
+      error.textContent = "Escreva primeiro o que você quer ver.";
+      error.hidden = false;
+      wish.focus();
+      return;
+    }
     send.disabled = true;
     choice.disabled = true;
     error.hidden = true;
@@ -104,7 +142,11 @@ export function aiSection(
     // Outro arquivo ou o painel de vendas foi aberto enquanto a IA pensava: a resposta não serve mais.
     const stale = () => !box.isConnected || byId("summary").hidden;
     try {
-      const reply = await askAi(provider, keys[provider], summary);
+      const reply = await askAi(
+        provider,
+        keys[provider],
+        withRequest(summary, request),
+      );
       if (stale()) return;
       onReply(reply);
       back.hidden = false;
@@ -137,7 +179,7 @@ export function aiSection(
     el(
       "p",
       "text-sm text-muted",
-      "Só o texto abaixo e as instruções fixas do site. As linhas da planilha não vão. Confira se algum nome de coluna é sigiloso.",
+      "Só o texto abaixo e as instruções fixas do site. As linhas da planilha não vão. Confira se há algo sigiloso nele.",
     ),
     privacy,
     preview,
@@ -147,11 +189,12 @@ export function aiSection(
     el(
       "p",
       "",
-      "A IA escolhe os números e os gráficos. É opcional: o painel já funciona sem ela.",
+      "Escreva o que você quer ver, e a IA monta o painel. Quem faz as contas é o site. É opcional: o painel já funciona sem ela.",
     ),
+    wishField,
     company,
-    sent,
     field,
+    sent,
     buttons,
     status,
     error,
