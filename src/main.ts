@@ -44,6 +44,7 @@ byId("subtitle").textContent = labels.subtitle;
 
 // --- Painel de vendas: só abre quando a pessoa pede, em "Ajustar" ---
 function showSales(result: ReadResult, mapping: Mapping): void {
+  byId("ai").replaceChildren(); // a IA é só do painel geral
   renderSummary(
     result,
     mapping,
@@ -55,6 +56,7 @@ function showSales(result: ReadResult, mapping: Mapping): void {
 
 function askMapping(result: ReadResult, initial: Mapping): void {
   byId("summary").hidden = true;
+  byId("ai").replaceChildren();
   hideDashboard();
   showMapping(result, initial, (chosen) => showSales(result, chosen));
 }
@@ -149,27 +151,30 @@ function showPanel(
         showPanel(result, new Map(overrides).set(column, role), column),
       onSheet: openSheet,
       onSales: looksLikeSales ? () => openSales(result, suggested) : null,
-      ai: aiSection(
-        headerLooksLikeData(columns)
-          ? null
-          : columnSummary(columns, opened ? null : rows.length),
-        (reply) => {
-          const { filters } = (reply ?? {}) as { filters?: unknown };
-          const part = applyFilters(filters, columns, table.rows);
-          const chosen = planFromAi(reply, part.columns, !opened);
-          const missing = missingText(reply, chosen);
-          if (chosen.cards.length === 0)
-            throw new AiError(
-              missing ||
-                "A IA não achou nesta planilha o que você pediu. Escreva de outro jeito e tente de novo.",
-            );
-          const note = ["Painel montado pela IA.", missing, warning];
-          draw(chosen, note.filter(Boolean).join(" "), true, part);
-        },
-        () => draw(plan, warning, true),
-      ),
     },
     changed !== undefined,
+  );
+  byId("ai").replaceChildren(
+    aiSection(
+      headerLooksLikeData(columns)
+        ? null
+        : columnSummary(columns, opened ? null : rows.length),
+      (reply) => {
+        const { filters } = (reply ?? {}) as { filters?: unknown };
+        const part = applyFilters(filters, columns, table.rows);
+        const chosen = planFromAi(reply, part.columns, !opened);
+        const missing = missingText(reply, chosen);
+        if (chosen.cards.length === 0)
+          throw new AiError(
+            missing ||
+              "A IA não achou nesta planilha o que você pediu. Escreva de outro jeito e tente de novo.",
+          );
+        const note = ["Painel montado pela IA.", missing, warning];
+        // Sem mudar o foco: a pessoa pode querer fazer outra pergunta em seguida.
+        draw(chosen, note.filter(Boolean).join(" "), false, part);
+      },
+      () => draw(plan, warning, true),
+    ),
   );
   draw(plan, warning, changed === undefined);
   if (changed !== undefined) byId(`role-${changed}`).focus();

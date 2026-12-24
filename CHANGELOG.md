@@ -4,7 +4,8 @@ O número tem três partes: **1**.0.0 muda quando algo quebra o jeito antigo de 
 
 ## 1.1.0
 
-- **Pedir à IA (opcional):** a pessoa escreve o que quer ver ("a média de salário por departamento, só do turno da noite") e o painel aparece. A IA entende o pedido; o site filtra e faz as contas.
+- **Perguntar à IA (opcional):** a pessoa liga a IA uma vez, e um campo aparece no topo do painel. Ela escreve o que quer ver ("a média de salário por departamento, só do turno da noite") e o painel aparece. A IA entende o pedido; o site filtra e faz as contas.
+- Enquanto a IA pensa, um ícone gira e a mensagem muda a cada 15 segundos.
 - Funciona com Google (Gemini), OpenAI (ChatGPT) ou Anthropic (Claude), com a chave da própria pessoa.
 
 ## 1.0.0

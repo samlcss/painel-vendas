@@ -87,16 +87,24 @@ const OPENAI = {
   }),
 };
 const send = (page: Page) =>
-  page.getByRole("button", { name: "Enviar pedido" });
+  page.getByRole("button", { name: "Perguntar", exact: true });
 const titles = (page: Page) =>
   page.locator("#dashboard h3").filter({ hasNotText: "Destaques" });
 const AUTOMATIC = "Valor total por dia";
-async function openAi(page: Page, key = KEY, option = "anthropic") {
-  await page.getByText("Ajustar", { exact: true }).click();
-  await page.getByText("Pedir à IA (opcional)").click();
+async function openSetup(page: Page, key: string, option: string) {
+  await page.getByText("Perguntar à IA (opcional)").click();
   await page.getByLabel("Qual IA usar").selectOption(option);
   await page.getByLabel(/^Sua chave d/).fill(key);
-  await page.getByLabel("O que você quer ver?").fill(REQUEST);
+}
+async function openAi(page: Page, key = KEY, option = "anthropic") {
+  await openSetup(page, key, option);
+  await page.getByRole("button", { name: "Ligar a IA" }).click();
+  await wish(page).fill(REQUEST);
+}
+const wish = (page: Page) => page.getByLabel("O que você quer ver?");
+async function sentText(page: Page) {
+  await page.getByText("Ver o que será enviado").click();
+  return page.getByRole("region", { name: "O que será enviado" }).textContent();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -117,9 +125,7 @@ test("só envia depois do clique, e só o texto que está na tela", async ({
     await reply(route, 200, message(PLAN));
   });
   await openAi(page);
-  const shown = await page
-    .getByRole("region", { name: "O que será enviado" })
-    .textContent();
+  const shown = await sentText(page);
   expect(shown).toMatch(/Pedido da pessoa: a nota média por cidade$/);
   expect(requests).toEqual([]);
 
@@ -128,7 +134,6 @@ test("só envia depois do clique, e só o texto que está na tela", async ({
     "Média de nota cliente por cidade",
   );
   await expect(page.getByText("Painel montado pela IA.")).toBeVisible();
-  await expect(page.locator("#dashboard-title")).toBeFocused();
   // Conferido à mão: (5 + 4 + 3) / 3 = 4.
   await expect(
     page.locator('#dashboard p:text-is("Média de nota cliente") + p'),
@@ -156,7 +161,8 @@ test("só envia depois do clique, e só o texto que está na tela", async ({
 
   await page.reload();
   await drop(page);
-  await openAi(page, "");
+  await page.getByText("Perguntar à IA (opcional)").click();
+  await page.getByLabel("Qual IA usar").selectOption("anthropic");
   await expect(page.getByLabel("Sua chave da Anthropic")).toHaveValue("");
 });
 
@@ -223,9 +229,7 @@ for (const ai of [GOOGLE, OPENAI]) {
       await reply(route, 200, ai.ok(PLAN));
     });
     await openAi(page, ai.key, ai.option);
-    const shown = await page
-      .getByRole("region", { name: "O que será enviado" })
-      .textContent();
+    const shown = await sentText(page);
     await send(page).click();
     await expect(titles(page).first()).toHaveText(
       "Média de nota cliente por cidade",
@@ -399,19 +403,19 @@ test("sem escrever o pedido, nada é enviado", async ({ page }) => {
     return route.abort();
   });
   await openAi(page, GOOGLE.key, "google");
-  await page.getByLabel("O que você quer ver?").fill("  ");
+  await wish(page).fill("  ");
   await send(page).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Escreva primeiro" }),
   ).toBeVisible();
-  await expect(page.getByLabel("O que você quer ver?")).toBeFocused();
+  await expect(wish(page)).toBeFocused();
   expect(requests).toBe(0);
 });
 
 test("trocar de IA troca a chave e o aviso, sem misturar as empresas", async ({
   page,
 }) => {
-  await openAi(page, GOOGLE.key, "google");
+  await openSetup(page, GOOGLE.key, "google");
   await expect(page.getByText("No plano grátis, o Google")).toBeVisible();
   await page.getByLabel("Qual IA usar").selectOption("openai");
   await expect(page.getByLabel(OPENAI.label)).toHaveValue("");
@@ -450,8 +454,7 @@ test("planilha sem cabeçalho: a IA fica desligada e explica", async ({
     "sem_cabecalho.csv",
   );
   await expect(page.locator("#file-name")).toHaveText("sem_cabecalho.csv");
-  await page.getByText("Ajustar", { exact: true }).click();
-  await page.getByText("Pedir à IA (opcional)").click();
+  await page.getByText("Perguntar à IA (opcional)").click();
   await expect(page.getByText("a IA fica desligada aqui")).toBeVisible();
   await expect(send(page)).toHaveCount(0);
   await expect(page.getByLabel(/^Sua chave d/)).toHaveCount(0);
@@ -476,8 +479,12 @@ for (const [name, leave, check] of [
   ],
   [
     "o painel de vendas",
-    (page: Page) =>
-      page.getByRole("button", { name: "Abrir o painel de vendas" }).click(),
+    async (page: Page) => {
+      await page.getByText("Ajustar", { exact: true }).click();
+      await page
+        .getByRole("button", { name: "Abrir o painel de vendas" })
+        .click();
+    },
     (page: Page) => expect(page.locator("#mapping")).toBeVisible(),
   ],
 ] as const)
@@ -505,24 +512,111 @@ for (const [name, leave, check] of [
     await expect(page.getByText("Painel montado pela IA.")).toHaveCount(0);
   });
 
-test("mudar o papel de uma coluna mantém a chave e atualiza o texto enviado", async ({
+test("mudar o papel de uma coluna mantém a IA ligada e atualiza o texto enviado", async ({
   page,
 }) => {
   await openAi(page);
+  await page.getByText("Ajustar", { exact: true }).click();
   await page.getByLabel("Nota cliente").selectOption("text");
-  await page.getByText("Pedir à IA (opcional)").click();
-  await expect(page.getByLabel("Sua chave da Anthropic")).toHaveValue(KEY);
+  await expect(wish(page)).toHaveValue(REQUEST);
+  expect(await sentText(page)).toContain(
+    '"nome":"Nota cliente","papel":"texto"',
+  );
+});
+
+test("enquanto espera: ícone girando e mensagem nova a cada 15 segundos", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let release = () => {};
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  await page.route(API, async (route) => {
+    requests++;
+    await wait;
+    await reply(route, 200, message(PLAN));
+  });
+  await openAi(page);
+  const spinner = page.locator("#ai-spinner");
+  await expect(spinner).toBeHidden();
+  const asked = page.waitForRequest(API);
+  await send(page).click();
+  await asked;
+  await expect(spinner).toBeVisible();
+  await expect(spinner).not.toHaveCSS("animation-name", "none");
+  const status = page.locator('#ai [role="status"]');
+  await expect(status).toHaveText("Pedido enviado. A IA está pensando.");
+  await page.clock.runFor(15_000);
+  await expect(status).toHaveText(
+    "Ainda esperando a resposta da IA: 15 segundos.",
+  );
+  await page.clock.runFor(60_000);
+  await expect(status).toContainText("1 minuto e 15 segundos");
+  await wish(page).press("Enter"); // já tem um pedido no ar: não manda outro
+  release();
+  await expect(status).toHaveText(
+    "Pronto: o painel abaixo foi montado pela IA.",
+  );
+  await expect(spinner).toBeHidden();
+  await page.clock.runFor(30_000);
+  await expect(status).toContainText("Pronto");
+  expect(requests).toBe(1);
+});
+
+test("ligada uma vez: várias perguntas, até com outra planilha, e dá para desligar", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  await page.route(API, async (route) => {
+    asked.push(
+      JSON.parse(route.request().postData() ?? "").messages[0].content,
+    );
+    await reply(route, 200, message(PLAN));
+  });
+  await openSetup(page, "sk-errada", "anthropic");
+  await page.getByRole("button", { name: "Ligar a IA" }).click();
   await expect(
-    page.getByRole("region", { name: "O que será enviado" }),
-  ).toContainText('"nome":"Nota cliente","papel":"texto"');
+    page.getByRole("alert").filter({ hasText: "não parece ser da Anthropic" }),
+  ).toBeVisible();
+  await page.getByLabel("Sua chave da Anthropic").fill(KEY);
+  await page.getByRole("button", { name: "Ligar a IA" }).click();
+  await expect(wish(page)).toBeFocused();
+  expect(asked).toEqual([]); // ligar não gasta nada
+
+  for (const text of ["primeira", "segunda"]) {
+    await wish(page).fill(text);
+    await wish(page).press("Enter");
+    await expect
+      .poll(() => asked.at(-1))
+      .toContain(`Pedido da pessoa: ${text}`);
+    await expect(page.getByText("Pronto: o painel abaixo")).toBeVisible();
+    await expect(wish(page)).toBeFocused();
+  }
+  expect(asked).toHaveLength(2);
+
+  await drop(page, CSV, "outra.csv");
+  await expect(page.locator("#file-name")).toHaveText("outra.csv");
+  await expect(wish(page)).toBeVisible();
+
+  await page.getByRole("button", { name: "Desligar a IA" }).click();
+  await expect(wish(page)).toHaveCount(0);
+  await expect(page.getByLabel("Sua chave da Anthropic")).toHaveValue("");
 });
 
 test("acessível, e a CSP libera só as três IAs", async ({ page }) => {
-  await openAi(page);
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-    .analyze();
-  expect(violations.map((v) => v.id)).toEqual([]);
+  const check = async () => {
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+  };
+  await openSetup(page, KEY, "anthropic");
+  await check();
+  await page.getByRole("button", { name: "Ligar a IA" }).click();
+  await page.getByText("Ver o que será enviado").click();
+  await check();
   await expect(
     page.locator('meta[http-equiv="Content-Security-Policy"]'),
   ).toHaveAttribute(

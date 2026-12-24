@@ -29,6 +29,7 @@ export function mountDropZone(onResult: (result: ReadResult) => void): {
     const isLatest = () => id === current;
     error.hidden = true;
     summary.hidden = true;
+    byId("ai").replaceChildren(); // uma resposta que ainda viria é da planilha anterior
     hideDashboard();
     mapping.hidden = true;
     fileName.textContent = "";

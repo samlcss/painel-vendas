@@ -185,7 +185,7 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 | 8 | **Exportar o painel**: imagem (PNG) e PDF (pela impressão do navegador), sem biblioteca nova e sem rede. | Usuário baixa a imagem e salva o PDF e aprova o resultado. |
 | 9 | **Comparar dois arquivos**: segundo CSV (período anterior) dentro do painel, números com variação %, gráfico por dia alinhado pelo dia do período e canais lado a lado; entra na imagem e no PDF. | Usuário compara dois arquivos e aprova o resultado. |
 | 10 | **Qualquer planilha**: leitura de `.xlsx`, perfil das colunas, plano por regras e painel geral que abre sozinho. | Usuário solta planilhas de assuntos diferentes e entende o painel sem mexer em nada. |
-| 11 | **IA opcional** (Google, OpenAI ou Anthropic): em "Ajustar", com a chave da própria pessoa, só na memória da página. Envia só o resumo das colunas e o pedido que a pessoa escreveu ("o que você quer ver?"), e recebe um plano, que passa pela mesma validação das regras. Os filtros são procurados na planilha pelo site, no navegador. | Usuário testa com a própria chave. |
+| 11 | **IA opcional** (Google, OpenAI ou Anthropic): em "Perguntar à IA", acima do painel, com a chave da própria pessoa, só na memória da página. Envia só o resumo das colunas e o pedido que a pessoa escreveu ("o que você quer ver?"), e recebe um plano, que passa pela mesma validação das regras. Os filtros são procurados na planilha pelo site, no navegador. | Usuário testa com a própria chave. |
 
 > **Nota sobre o Pages:** o repositório é **público** e o Pages está ligado. Tudo que for enviado ao GitHub fica visível para qualquer pessoa.
 

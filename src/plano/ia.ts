@@ -177,16 +177,20 @@ const OFFLINE =
 const TIMEOUT = 120_000;
 const MAX_TOKENS = 16_000;
 
-export async function askAi(
-  provider: Provider,
-  key: string,
-  summary: string,
-): Promise<unknown> {
+export function checkKey(provider: Provider, key: string): void {
   const { of, key: format, keyHint } = PROVIDERS[provider];
   if (!format.test(key))
     throw new AiError(
       `Essa chave não parece ser ${of}: ${keyHint}. Copie de novo e cole aqui.`,
     );
+}
+
+export async function askAi(
+  provider: Provider,
+  key: string,
+  summary: string,
+): Promise<unknown> {
+  checkKey(provider, key);
   const ask = { google: askGoogle, openai: askOpenAi, anthropic: askAnthropic };
   const text = await ask[provider](key, summary);
   try {
