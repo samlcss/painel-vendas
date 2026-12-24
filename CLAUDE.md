@@ -195,7 +195,7 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 - Uma **branch por etapa**: `etapa-0-base`, `etapa-1-leitura` etc.
 - No Orca, cada agente trabalha na sua própria cópia (worktree), criada **a partir da `main` atualizada**.
 - Papéis:
-  - **Construtor**: Claude Code. Use **Sonnet** para tudo. Troque para **Opus** só se travar (mesma correção tentada 2 ou 3 vezes sem resolver).
+  - **Construtor**: Claude Code. Use **Sonnet** no geral. Use **Opus** na etapa 11 (IA) e quando travar (mesma correção tentada 2 ou 3 vezes sem resolver).
   - **Revisor**: o próprio Claude Code, numa passada separada, depois de terminar o código. Segue o `REVISAO.md`. Não use Antigravity (agy).
 - Faça **uma etapa por vez**. Nunca comece a próxima sem o pedido do usuário.
 - Ordem de cada etapa:
