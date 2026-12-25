@@ -18,7 +18,7 @@ As etapas 10 e 11 da seção 8 descrevem a mudança.
 - Tudo roda **no navegador**. Não existe backend, banco nem servidor.
 - O site fica no **GitHub Pages**.
 - **As linhas da planilha nunca saem do computador da pessoa.**
-- **Única exceção de rede:** a IA opcional. Vem desligada. Envia só o resumo das colunas, e a pessoa vê o que será enviado antes.
+- **Única exceção de rede:** a IA opcional. Vem desligada. Envia só o resumo das colunas e o pedido que a pessoa escreveu, e ela vê o que será enviado antes.
 - Os arquivos **não são guardados**. Fechou a página, os dados somem.
 - O site é **grátis** e funciona inteiro sem IA. Quem liga a IA usa a própria chave e paga o próprio uso.
 - **Nunca** coloque uma chave de API no código, nos testes ou no repositório.
@@ -33,6 +33,7 @@ As etapas 10 e 11 da seção 8 descrevem a mudança.
 | Linguagem | **TypeScript** + **Vite**. Sem framework de interface (HTML + TS puro), a menos que o usuário peça. |
 | Leitura do CSV | **Papa Parse** (detecta separador, trata aspas, roda em Web Worker). |
 | Leitura do `.xlsx` | **read-excel-file** (roda no nosso Web Worker). **fflate** confere o tamanho descompactado antes de abrir. |
+| IA opcional | A pessoa escolhe **Google, OpenAI ou Anthropic**. Google e OpenAI por `fetch`; Anthropic pelo SDK oficial **@anthropic-ai/sdk**, baixado só por quem usa. Modelos em `src/plano/ia.ts`. |
 | Gráficos | **Apache ECharts** (grátis, linha, barras, rosca, responsivo). |
 | Estilo | **Tailwind CSS**, empacotado pelo Vite (nada de CDN). As cores ficam num só lugar e servem ao Tailwind e ao ECharts. |
 | Lint e formatação | **Biome** (uma ferramenta só, no lugar de ESLint + Prettier). |
@@ -139,7 +140,7 @@ O arquivo vem de fora. Trate como perigoso, mesmo sendo só texto.
 2. **Tipo real**: confira os primeiros bytes. Um CSV é texto: recuse binários e bytes nulos. Um `.xlsx` precisa ser ZIP: recuse se passar de 200 MB descompactado, antes de abrir.
 3. **Nunca use `innerHTML`** com conteúdo do CSV. Use `textContent`. Um nome de cliente pode conter `<script>`.
 4. **Nenhum dado sai do navegador**, fora o resumo das colunas na IA opcional (seção 1). Nada de analytics, fontes ou scripts de CDN externa. Tudo vem empacotado pelo Vite.
-5. **Content-Security-Policy** na página: `default-src 'self'`, sem `unsafe-eval`.
+5. **Content-Security-Policy** na página: `default-src 'self'`, sem `unsafe-eval`. O `connect-src` libera só os endereços das três IAs opcionais (Google, OpenAI e Anthropic).
 6. **Limites de leitura**: máximo de 200 colunas e 500 mil linhas. Acima disso, recuse com mensagem clara.
 7. **Se o sistema um dia gerar CSV** (exportar): escape células que começam com `=`, `+`, `-` ou `@` (injeção de fórmula).
 8. **Repositório público**: nunca commite CSV real. A pasta `amostras/` fica no `.gitignore`.
@@ -184,7 +185,7 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
 | 8 | **Exportar o painel**: imagem (PNG) e PDF (pela impressão do navegador), sem biblioteca nova e sem rede. | Usuário baixa a imagem e salva o PDF e aprova o resultado. |
 | 9 | **Comparar dois arquivos**: segundo CSV (período anterior) dentro do painel, números com variação %, gráfico por dia alinhado pelo dia do período e canais lado a lado; entra na imagem e no PDF. | Usuário compara dois arquivos e aprova o resultado. |
 | 10 | **Qualquer planilha**: leitura de `.xlsx`, perfil das colunas, plano por regras e painel geral que abre sozinho. | Usuário solta planilhas de assuntos diferentes e entende o painel sem mexer em nada. |
-| 11 | **IA opcional** (Claude, da Anthropic): em "Ajustar", com a chave da própria pessoa, só na memória da página. Envia só o resumo das colunas e recebe um plano, que passa pela mesma validação das regras. | Usuário testa com a própria chave. |
+| 11 | **IA opcional** (Google, OpenAI ou Anthropic): em "Perguntar à IA", acima do painel, com a chave da própria pessoa, só na memória da página. Envia só o resumo das colunas e o pedido que a pessoa escreveu ("o que você quer ver?"), e recebe um plano, que passa pela mesma validação das regras. Os filtros são procurados na planilha pelo site, no navegador. | Usuário testa com a própria chave. |
 
 > **Nota sobre o Pages:** o repositório é **público** e o Pages está ligado. Tudo que for enviado ao GitHub fica visível para qualquer pessoa.
 
@@ -207,6 +208,7 @@ Cada etapa termina com: **testes passando + README atualizado + pull request**.
   5. O construtor abre o pull request com `gh`. A descrição traz só: o que a etapa faz e como testar. A análise da revisão (concordo / não concordo) fica só no chat, no passo 3, e não vai para o pull request.
   6. O usuário aprova e faz o merge (pelo GitHub mobile). O construtor **nunca** faz merge.
 - **Uma revisão por etapa**, não por arquivo.
+- **Versões**: padrão 1.0.0 no `package.json` e no `CHANGELOG.md`. Funcionalidade nova aumenta o número do meio; correção, o último. Depois do merge, marque a versão com uma tag (`v1.1.0`).
 
 ---
 

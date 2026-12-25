@@ -58,7 +58,11 @@ function formatter(metric: Metric, columns: Column[]): (n: number) => string {
 }
 
 function chartTitle(spec: ChartSpec, columns: Column[]): string {
-  return `${metricLabel(spec.metric, columns)} por ${inSentence(byName(spec, columns))}`;
+  const metric = metricLabel(spec.metric, columns);
+  const by = inSentence(byName(spec, columns));
+  if (columns[spec.by].yesNo)
+    return `${metric}: ${by.replace(/[\s?]+$/, "")} ou não`;
+  return `${metric} por ${by}`;
 }
 
 const byName = (spec: ChartSpec, columns: Column[]) =>
@@ -100,6 +104,7 @@ export function showGeneric(
   warning: string, // o que ficou fora das contas ("" se nada)
   focus: boolean, // ao abrir o arquivo; numa mudança em "Ajustar" o foco fica onde está
   original?: Table, // a planilha como veio, se os meses estavam em colunas
+  filter = "", // que parte da planilha está no painel ("" se inteira)
 ): void {
   hideDashboard();
   const { rows } = result;
@@ -264,7 +269,7 @@ export function showGeneric(
           const canvas = area.querySelector("canvas");
           return canvas ? [{ title: name, canvas }] : [];
         }),
-        extraLines: sentences,
+        extraLines: filter === "" ? sentences : [filter, ...sentences],
       },
       colors,
     );
@@ -319,7 +324,9 @@ export function showGeneric(
     const heading =
       spec.kind === "line" && moreIsBetter(spec.metric, columns)
         ? `Melhor ${inSentence(byName(spec, columns))}`
-        : `${byName(spec, columns)} com maior ${inSentence(label)}`;
+        : columns[spec.by].yesNo
+          ? `Maior ${inSentence(label)}` // o nome da coluna já está no grupo: "Compareceu"
+          : `${byName(spec, columns)} com maior ${inSentence(label)}`;
     const where =
       spec.kind === "bar"
         ? best.label
@@ -476,8 +483,13 @@ export function showGeneric(
         .map((column) => `${column.name} (${count(column.unreadable)})`)
         .join(", ")}.`,
     );
-  note.hidden = notes.length === 0;
+  note.hidden = notes.length === 0 && filter === "";
   note.textContent = notes.join(" ");
+  // Total de uma parte lido como total da planilha é um erro grave: precisa aparecer.
+  if (filter !== "")
+    note.prepend(
+      el("strong", "block break-words text-base text-foreground", filter),
+    );
 
   from.addEventListener("change", render);
   to.addEventListener("change", render);

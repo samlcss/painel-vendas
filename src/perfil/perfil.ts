@@ -24,6 +24,7 @@ export interface Column {
   unreadable: number; // células que não são data ou número numa coluna de data ou número
   ordered: boolean; // categoria com ordem própria (meses, anos)
   clock: boolean; // categoria de horas do dia ("10:30"): agrupa por hora cheia
+  yesNo: boolean; // categoria só com respostas de sim ou não
   code: boolean; // número que identifica (id, CEP): não serve nem para agrupar
   numbers?: (number | null)[]; // sum e avg: valor de cada linha
   days?: string[]; // date: aaaa-mm-dd de cada linha ("" se não for data)
@@ -144,6 +145,24 @@ export function prettyName(raw: string, index: number): string {
 // toLowerCase e não toLocaleLowerCase: em português o resultado é igual, e em 100 mil linhas é bem mais rápido.
 export const groupKey = (cell: string) =>
   cell.trim().replace(/\s+/g, " ").toLowerCase();
+
+// "Sim", "S", "Não", "N", "Verdadeiro"... null: não é resposta de sim ou não.
+export function yesOrNo(cell: string): boolean | null {
+  const text = normalizeName(cell);
+  if (/^(sim|s|verdadeiro|true|yes)$/.test(text)) return true;
+  return /^(nao|n|falso|false|no)$/.test(text) ? false : null;
+}
+
+// Sozinho, "Sim" não diz nada na tela. Na coluna "Compareceu": "Sim" → "Compareceu", "Não" → "Não compareceu".
+export function groupLabel({ name, yesNo }: Column, cell: string): string {
+  const answer = yesNo ? yesOrNo(cell) : null;
+  if (answer === null) return cell;
+  const title = name.replace(/[\s?]+$/, "");
+  if (answer) return title;
+  if (/^(não|nao|sem|nunca)\s/i.test(title)) return `${title}: não`; // sem negar duas vezes
+  // Sigla fica como está: "Não PCD".
+  return `Não ${/^.\p{Lu}/u.test(title) ? title : title[0].toLowerCase() + title.slice(1)}`;
+}
 
 const MONTHS = [
   "jan",
@@ -357,6 +376,10 @@ export function profileColumns(
           (WORDS.period.test(names[index]) &&
             [...distinct].every((v) => timeOrder(v) !== null))),
       clock,
+      yesNo:
+        role === "category" &&
+        distinct.size > 0 &&
+        [...distinct].every((value) => yesOrNo(value) !== null),
       code: guess.code,
     };
     if (role === "sum" || role === "avg") {

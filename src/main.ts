@@ -17,12 +17,21 @@ import { showMapping } from "./mapeamento/tela.ts";
 import { renderAdjust } from "./painel/ajustar.ts";
 import { showGeneric } from "./painel/generico.ts";
 import { money } from "./painel/graficos.ts";
+import { aiSection } from "./painel/ia-tela.ts";
 import { loadCancelled } from "./painel/opcoes.ts";
 import { hideDashboard } from "./painel/pecas.ts";
 import { showDashboard } from "./painel/tela.ts";
 import { type Table, unpivotPeriods } from "./perfil/meses.ts";
 import { type Column, profileColumns, type Role } from "./perfil/perfil.ts";
-import { validatePlan } from "./plano/plano.ts";
+import { applyFilters } from "./plano/filtro.ts";
+import {
+  AiError,
+  columnSummary,
+  headerLooksLikeData,
+  missingText,
+  planFromAi,
+} from "./plano/ia.ts";
+import { type DashboardPlan, validatePlan } from "./plano/plano.ts";
 import { planByRules } from "./plano/regras.ts";
 import { applyTheme, loadTheme, mountThemeControls } from "./tema.ts";
 
@@ -35,6 +44,7 @@ byId("subtitle").textContent = labels.subtitle;
 
 // --- Painel de vendas: só abre quando a pessoa pede, em "Ajustar" ---
 function showSales(result: ReadResult, mapping: Mapping): void {
+  byId("ai").replaceChildren(); // a IA é só do painel geral
   renderSummary(
     result,
     mapping,
@@ -46,6 +56,7 @@ function showSales(result: ReadResult, mapping: Mapping): void {
 
 function askMapping(result: ReadResult, initial: Mapping): void {
   byId("summary").hidden = true;
+  byId("ai").replaceChildren();
   hideDashboard();
   showMapping(result, initial, (chosen) => showSales(result, chosen));
 }
@@ -102,12 +113,12 @@ function showPanel(
   let columns = profileColumns(table.header, rows, overrides);
   // Um mês por coluna: abre em linhas. A decisão não depende do que a pessoa mudou em "Ajustar".
   if (!looksLikeSales) {
-    const opened = unpivotPeriods(
+    const months = unpivotPeriods(
       original,
       overrides.size > 0 ? profileColumns(result.header, rows) : columns,
     );
-    if (opened) {
-      table = opened;
+    if (months) {
+      table = months;
       columns = profileColumns(table.header, table.rows, overrides);
     }
   }
@@ -115,6 +126,23 @@ function showPanel(
     suggested.value === null
       ? ""
       : cancelledWarning(removed, columns[suggested.value]);
+  const opened = table !== original; // meses em colunas viraram linhas
+  const plan = validatePlan(planByRules(columns, table.rows), columns);
+  const draw = (
+    chosen: DashboardPlan,
+    note: string,
+    focus: boolean,
+    part = { columns, rows: table.rows, text: "" },
+  ) =>
+    showGeneric(
+      { ...result, ...table, rows: part.rows },
+      part.columns,
+      chosen,
+      note,
+      focus,
+      opened ? original : undefined,
+      part.text,
+    );
   renderAdjust(
     result,
     columns,
@@ -126,15 +154,32 @@ function showPanel(
     },
     changed !== undefined,
   );
-  const plan = validatePlan(planByRules(columns, table.rows), columns);
-  showGeneric(
-    { ...result, ...table },
-    columns,
-    plan,
-    warning,
-    changed === undefined,
-    table === original ? undefined : original,
+  byId("ai").replaceChildren(
+    aiSection(
+      headerLooksLikeData(columns)
+        ? null
+        : columnSummary(columns, opened ? null : rows.length),
+      (reply) => {
+        const { filters } = (reply ?? {}) as { filters?: unknown };
+        const part = applyFilters(filters, columns, table.rows, removed);
+        const chosen = planFromAi(reply, part.columns, !opened);
+        const missing = missingText(reply, chosen);
+        if (chosen.cards.length + chosen.charts.length === 0)
+          throw new AiError(
+            missing ||
+              "A IA não achou nesta planilha o que você pediu. Escreva de outro jeito e tente de novo.",
+          );
+        const note = ["Painel montado pela IA.", missing, warning];
+        // Com meses abertos em linhas, a contagem não seria a da planilha.
+        if (part.text !== "" && !opened)
+          part.text += ` São ${part.rows.length.toLocaleString("pt-BR")} de ${table.rows.length.toLocaleString("pt-BR")} linhas.`;
+        // Sem mudar o foco: a pessoa pode querer fazer outra pergunta em seguida.
+        draw(chosen, note.filter(Boolean).join(" "), false, part);
+      },
+      () => draw(plan, warning, true),
+    ),
   );
+  draw(plan, warning, changed === undefined);
   if (changed !== undefined) byId(`role-${changed}`).focus();
 }
 

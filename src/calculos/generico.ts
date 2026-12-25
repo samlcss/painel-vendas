@@ -2,6 +2,7 @@ import {
   type Column,
   clockHour,
   groupKey,
+  groupLabel,
   isBlank,
   timeOrder,
 } from "../perfil/perfil.ts";
@@ -118,6 +119,7 @@ export function groupRows(
       if (isBlank(label)) label = "";
       const hour = column.clock ? clockHour(label) : null;
       if (hour !== null) label = `${hour}h`; // 10:15 e 10:30 são o mesmo grupo
+      label = groupLabel(column, label);
       const known = keys.get(label);
       key = known ?? groupKey(label);
       if (known === undefined) keys.set(label, key);
